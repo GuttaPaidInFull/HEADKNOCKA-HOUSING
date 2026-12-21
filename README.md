@@ -40,7 +40,7 @@ no teleports: people walk into the real place, through its real doors.
 ## Requirements
 - FasterMP, build 197 or newer, with an empty-world server (the game's own door locks off).
 - XEL 1.0 (`xel_core`, and `xel_clothing` for the wardrobe).
-- Optional: HEADKNOCKA-TARGET for the full third-eye menus. Without it, FasterMP's own list is used.
+- Optional: [HEADKNOCKA-TARGET](https://github.com/GuttaPaidInFull/HEADKNOCKA-TARGET) for the full third-eye menus (titles, icons, merged options). Without it, FasterMP's own list is used, and housing switches between the two by itself when TARGET starts or stops.
 
 ## FasterMP features this script waits on
 

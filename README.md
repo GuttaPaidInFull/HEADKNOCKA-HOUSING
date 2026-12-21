@@ -42,19 +42,19 @@ no teleports: people walk into the real place, through its real doors.
 - XEL 1.0 (`xel_core`, and `xel_clothing` for the wardrobe).
 - Optional: [HEADKNOCKA-TARGET](https://github.com/GuttaPaidInFull/HEADKNOCKA-TARGET) for the full third-eye menus (titles, icons, merged options). Without it, FasterMP's own list is used, and housing switches between the two by itself when TARGET starts or stops.
 
-## FasterMP features this script waits on
+## FasterMP features this script uses
 
-Some parts need engine features that are in review at FasterMP. The script checks for each one and
-does without it until your server and players have a FasterMP release that includes it.
+Some parts need engine features that were added to FasterMP for this script. **All of them are merged into FasterMP's main branch**, so they arrive with the next FasterMP release. Until your server and players run that release, the script checks for each one and works without it.
 
 | Feature | Needs | Pull request |
 |---|---|---|
-| Residents stay out of owned houses | `peds.hide_area`, `peds.clear_area`, `peds.hold_area` | [#1204](https://github.com/traidy2222/FasterMP/pull/1204) |
-| Clean up room (clear the game's furniture) | `world.parts`, `world.hide`, `world.unhide` | [#1370](https://github.com/traidy2222/FasterMP/pull/1370) |
-| Furniture with no city-wide limit | `world.place`, `world.remove` | [#1371](https://github.com/traidy2222/FasterMP/pull/1371) |
-| Place furniture exactly where you look | `world.raycast` | [#1202](https://github.com/traidy2222/FasterMP/pull/1202) |
+| Residents stay out of owned houses | `peds.hide_area`, `peds.clear_area`, `peds.hold_area` | [#1204](https://github.com/traidy2222/FasterMP/pull/1204) (merged) |
+| Clean up room (clear the game's furniture) | `world.parts`, `world.hide`, `world.unhide` | [#1370](https://github.com/traidy2222/FasterMP/pull/1370) (merged) |
+| Furniture with no city-wide limit | `world.place`, `world.remove` | [#1371](https://github.com/traidy2222/FasterMP/pull/1371) (merged) |
+| Place furniture exactly where you look | `world.raycast` | [#1202](https://github.com/traidy2222/FasterMP/pull/1202) (merged) |
+| Pick doors from a list in /housingcreator | `door.near` | [#1203](https://github.com/traidy2222/FasterMP/pull/1203) (open; without it, staff paste `doorprobe`'s line) |
 
-Until those are merged and released:
+On a FasterMP release from before these:
 - The game's residents may still be in houses.
 - Clean up room says it needs a newer FasterMP.
 - Furniture uses server props, which allows about 8 fully furnished houses with someone in them at once. Past that, the owner is told their furniture is waiting.

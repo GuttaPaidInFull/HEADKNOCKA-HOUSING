@@ -379,11 +379,11 @@ local function manageData(player, p)
 		owner = HK.isOwner(player, p), mode = p.mode,
 		since = p.boughtAt and HK.when(p.boughtAt) or nil,
 		doors = doors, locked = locked, keys = count(p.keys), keyDecor = p.keyDecor == true,
-		storage = p.storage, storageSpot = p.storage_at ~= nil, wardrobeSpot = p.wardrobe_at ~= nil,
+		storage = p.storage, storageSpot = p.storage_at ~= nil, wardrobeSpot = p.wardrobe_at ~= nil, spawnSpot = p.spawn_at ~= nil,
 		placed = list, stock = store, max = cfg("FurnitureMax", 60), value = furnValue(p),
 		sellBack = math.floor((p.price or 0) * cfg("SellBack", 0.7)),
 		clean = cleanNow(p), cleanAt = p.cleanAt and HK.when(p.cleanAt) or nil,
-		maid = { plan = maid.plan, hour = maid.hour or 9, name = maid.name, next = maid.next and HK.when(maid.next) or nil, busy = maid.busy == true },
+		maid = { plan = maid.plan, hour = maid.hour or 9, name = maid.name, next = maid.next and HK.when(maid.next) or nil, busy = maid.busy == true, coming = maid.comingAt and math.max(0, maid.comingAt - os.time()) or nil },
 		prices = { once = cfg("MaidOnce", 350), daily = cfg("MaidDaily", 250), live = cfg("MaidLiveIn", 1400) },
 		hides = type(p.hide) == "table" and #p.hide or 0,
 		hidden = (function()
@@ -579,9 +579,11 @@ local function maidPath(p)
 	local stops = {}
 	local seen = 0
 	for _, f in placed(p) do
-		if seen >= 5 then break end
+		if seen >= cfg("MaidStops", 6) then break end
 		seen += 1
-		table.insert(stops, { x = f.x + 0.8, y = f.y, z = f.z + 1 })
+		-- beside the piece, on its floor (a spot 1 m up left her floating, or on top of a table)
+		local h = math.rad((f.h or 0) - 90)
+		table.insert(stops, { x = f.x + math.cos(h) * 0.9, y = f.y + math.sin(h) * 0.9, z = f.z + 0.1 })
 	end
 	if p.storage_at then table.insert(stops, { x = p.storage_at.x, y = p.storage_at.y, z = p.storage_at.z }) end
 	if #stops == 0 and type(p.zone) == "table" and type(p.zone.points) == "table" and #p.zone.points >= 3 then
@@ -590,13 +592,20 @@ local function maidPath(p)
 		table.insert(stops, { x = cx / #p.zone.points, y = cy / #p.zone.points, z = d.z })
 	end
 	if #stops == 0 then table.insert(stops, { x = d.x, y = d.y, z = d.z }) end
-	return { door = { x = d.x, y = d.y, z = d.z }, stops = stops }
+	-- she walks up from the garage spot (the driveway), else from 10 m out in front of the door
+	local start = p.garage and { x = p.garage.x, y = p.garage.y, z = p.garage.z }
+	if not start then
+		local h = math.rad((d.heading or 0) + 90)
+		start = { x = d.x + math.cos(h) * 10, y = d.y + math.sin(h) * 10, z = d.z }
+	end
+	return { door = { x = d.x, y = d.y, z = d.z }, start = start, stops = stops }
 end
 
 local function finishVisit(p)
 	local m = p.maid
 	if not m then return end
 	m.busy = nil
+	if type(HK) == "table" and HK.maidDoors then pcall(HK.maidDoors, p, false) end
 	p.cleanPct, p.cleanAt = 100, os.time()
 	-- what was knocked about goes back where it belongs (the props are frozen; a re-place fixes any the game moved)
 	if shown[p.id] then
@@ -614,7 +623,11 @@ local function startVisit(p)
 	local m = p.maid
 	if not m or m.busy then return end
 	local path = maidPath(p)
-	if not path then return end
+	if not path then
+		print(`[HEADKNOCKA-HOUSING] maid for {p.id}: the house has no door, so she can't come in`)
+		m.comingAt = nil
+		return refresh(p)
+	end
 	-- the daily maid is paid when she comes (by an owner who's away, when they're back)
 	if m.plan == "daily" or m.plan == "live" then
 		local fee = m.plan == "daily" and cfg("MaidDaily", 250) or 0
@@ -633,9 +646,15 @@ local function startVisit(p)
 		end
 	end
 	m.busy = true
+	m.comingAt = nil
 	m.name = m.name or MAID_NAMES[math.random(#MAID_NAMES)]
-	local secs = cfg("MaidSecondsPerStop", 25) * (#path.stops + 1)
-	net.emit(-1, "hk_housing:maid", p.id, { name = m.name, path = path, secs = secs, model = cfg("MaidModel", "") })
+	-- each game adds the house's own furniture as spots (up to MaidStops in all), so the visit is sized for that
+	local secs = cfg("MaidSecondsPerStop", 25) * (math.max(#path.stops, cfg("MaidStops", 6)) + 1) + cfg("MaidWalkUpSeconds", 15)
+	-- the doors stand open while she's in: she walks round what's in the way, and a locked door is
+	if type(HK) == "table" and HK.maidDoors then pcall(HK.maidDoors, p, true) end
+	net.emit(-1, "hk_housing:maid", p.id, { name = m.name, path = path, secs = secs, walkUp = cfg("MaidWalkUpSeconds", 15), model = cfg("MaidModel", ""),
+		zone = p.zone, stops = cfg("MaidStops", 6), scenarios = cfg("MaidScenarios", { "BAE80858" }) })
+	print(`[HEADKNOCKA-HOUSING] maid {m.name} sent to {p.id}: {#path.stops} stops, {secs} s`)
 	HK.save()
 	refresh(p)
 	set_timeout(secs * 1000 + 3000, function() pcall(finishVisit, p) end)
@@ -688,7 +707,11 @@ local function hireMaid(player, p, plan, hour)
 		p.maid = { plan = m.plan or "once", hour = m.hour or hour, name = m.name, next = m.next, paidUntil = m.paidUntil }
 		if p.maid.plan == "once" then p.maid.next = nil end
 		player:notify("A maid is on her way.", "success")
-		set_timeout(cfg("MaidArriveSeconds", 20) * 1000, function() pcall(startVisit, p) end)
+		p.maid.comingAt = os.time() + cfg("MaidArriveSeconds", 20)
+		set_timeout(cfg("MaidArriveSeconds", 20) * 1000, function()
+			local ok, err = pcall(startVisit, p)
+			if not ok then print(`[HEADKNOCKA-HOUSING] maid for {p.id} couldn't start: {err}`) end
+		end)
 	elseif plan == "daily" then
 		p.maid = { plan = "daily", hour = hour, name = m.name }
 		p.maid.next = nextVisit(p)
@@ -715,7 +738,10 @@ local function spotHere(player)
 	return ok and pos or nil
 end
 
-net.limit("hk_housing:mgdo", 20, 5000)
+-- Defined further down (previews and carried pieces), used by the handler below.
+local previews, grabbed, clearPreview, letGo = {}, {}, nil, nil
+
+net.limit("hk_housing:mgdo", 40, 5000)
 net.on("hk_housing:mgdo", function(src, what, pid, a)
 	local player = XEL.getPlayer(src)
 	local p = type(pid) == "string" and props[pid] or nil
@@ -797,10 +823,18 @@ net.on("hk_housing:mgdo", function(src, what, pid, a)
 			HK.pushAll()
 			HK.eyeSync(p)
 			refresh(p)
-		elseif what == "spot" and owner and (a == "storage" or a == "wardrobe") then
+		elseif what == "spot" and owner and (a == "storage" or a == "wardrobe" or a == "spawn") then
 			local pos = spotHere(player)
 			if not pos or not inHouse(p, pos.x, pos.y, pos.z) then return player:notify("Stand inside the house.", "error") end
 			local spot = { x = pos.x, y = pos.y, z = pos.z }
+			if a == "spawn" then
+				local okh, h = pcall(function() return player:heading() end)
+				spot.h = okh and tonumber(h) or nil
+				p.spawn_at = spot
+				HK.save()
+				player:notify("You'll wake up here when you pick this house at the spawn screen.", "success")
+				return refresh(p)
+			end
 			if a == "storage" then p.storage_at = spot else p.wardrobe_at = spot end
 			HK.save()
 			HK.eyeSync(p)
@@ -891,10 +925,10 @@ end)
 -- them (the shop's close-up). One per player, not solid; it goes when they stop.
 ---------------------------------------------------------------------------
 
-local previews = {} -- source -> prop id
-local grabbed = {} -- source -> {prop id, furniture id}: a placed piece taken down while it is carried
+-- previews: source -> prop id; grabbed: source -> {prop id, furniture id}, a placed piece taken
+-- down while it is carried (both declared above the mgdo handler)
 
-local function clearPreview(src)
+clearPreview = function(src)
 	local id = previews[src]
 	if id then
 		pcall(prop.remove, id)
@@ -902,7 +936,7 @@ local function clearPreview(src)
 	end
 end
 
-local function letGo(src)
+letGo = function(src)
 	local g = grabbed[src]
 	grabbed[src] = nil
 	local p = g and props[g[1]]
@@ -1008,7 +1042,7 @@ function HK.onRelease(p, player)
 		local back = math.floor(value * cfg("FurnitureSellBack", 0.5))
 		player:addMoney("bank", back, "Furniture sold with " .. p.name)
 	end
-	p.furn, p.fstore, p.fseq, p.maid, p.hide, p.nick, p.keyDecor, p.wardrobe_at = nil, nil, nil, nil, nil, nil, nil, nil
+	p.furn, p.fstore, p.fseq, p.maid, p.hide, p.nick, p.keyDecor, p.wardrobe_at, p.spawn_at = nil, nil, nil, nil, nil, nil, nil, nil, nil
 	p.cleanPct, p.cleanAt = nil, nil
 	sendLights()
 	sendHides()

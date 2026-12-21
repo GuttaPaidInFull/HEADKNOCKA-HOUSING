@@ -467,10 +467,16 @@ end
 
 local CAN_HIDE = type(world) == "table" and type(world.hide) == "function" and type(world.unhide) == "function"
 local CAN_SCAN = type(world) == "table" and type(world.parts) == "function"
+local lastScan = nil -- model -> {m, kind, at}: what the last Clean up look found
 
-net.on("hk_housing:hides", function(list_) hides = type(list_) == "table" and list_ or {} end)
+local hidesTick
+-- A new list: put it up at once (a piece taken out goes while the player still looks at it).
+net.on("hk_housing:hides", function(list_)
+	hides = type(list_) == "table" and list_ or {}
+	set_timeout(10, function() if hidesTick then pcall(hidesTick) end end)
+end)
 
-local function hidesTick()
+hidesTick = function()
 	if not CAN_HIDE then return end
 	local here = myPos()
 	local want, n = {}, 0
@@ -497,7 +503,7 @@ end
 -- The page asks what of the game's own is in the house: grouped by model, each place listed.
 RegisterNUICallback("mg_scan", function(_, cb)
 	if not CAN_SCAN or not CAN_HIDE then
-		cb({ ok = false, why = "world.parts / world.hide missing" })
+		cb({ ok = false, missing = true, why = "world.parts / world.hide missing" })
 		return
 	end
 	if not MG then cb({ ok = false, why = "no house" }) return end
@@ -532,9 +538,32 @@ RegisterNUICallback("mg_scan", function(_, cb)
 			end
 		end
 	end
+	-- The page gets models and counts only (a full room's places don't fit a page reply's 32 KB);
+	-- the places stay here for Peek and Remove.
+	lastScan = by
 	local out = {}
-	for _, g in by do table.insert(out, g) end
+	for _, g in by do table.insert(out, { m = g.m, kind = g.kind, n = #g.at }) end
+	table.sort(out, function(a, b)
+		if (a.kind == 15) ~= (b.kind == 15) then return a.kind == 15 end
+		return a.n > b.n
+	end)
+	while #out > 350 do table.remove(out) end
 	cb({ ok = true, list = out, hidden = MG.hides or 0 })
+end)
+
+-- Remove the ticked models: every place of each that the last look found, to the server in pieces.
+RegisterNUICallback("mg_hidemodels", function(d, cb)
+	cb({ ok = true })
+	if type(d) ~= "table" or type(d.models) ~= "table" or not lastScan then return end
+	local out = {}
+	for _, m in d.models do
+		local g = type(m) == "string" and lastScan[m]
+		if g then
+			for _, p in g.at do table.insert(out, { m = g.m, x = p.x, y = p.y, z = p.z, r = 0.4 }) end
+		end
+	end
+	for i = 1, math.min(#out, 900), 100 do ask("hideadd", table.move(out, i, math.min(i + 99, #out, 900), 1, {})) end
+	lastScan = nil
 end)
 
 -- Point and remove: look at a piece of the game's in the house, G takes it out, R takes out every
@@ -542,18 +571,37 @@ end)
 local pick = nil -- {on, hit, part, last}
 local pickNext = 0
 
-local function nearestPart(at)
-	local ok, parts = pcall(world.parts, 1.5, at)
-	if not ok or type(parts) ~= "table" then return nil end
-	local best, bd = nil, 1e9
+-- What point and remove may take near `at`: the game's parts reaching within REACH of it, the
+-- small things first. Ranked by how far each is from the line the player looks along (so a pillow
+-- in front of a sofa wins over the sofa), then furniture and clutter (kind 15) before walls and
+-- floors, and never one this session already took out (the game still lists a hidden part).
+local PICK_REACH = 1.2
+local taken = {} -- "model@x,y,z" of what was taken out in this house
+local function partKey(p) return `{p.model}@{math.floor(p.x * 20)},{math.floor(p.y * 20)},{math.floor(p.z * 20)}` end
+
+local function candidates(at, from, dir)
+	local ok, parts = pcall(world.parts, PICK_REACH, at)
+	if not ok or type(parts) ~= "table" then return {} end
+	local out = {}
 	for _, p in parts do
-		if type(p.x) == "number" then
-			local d = (p.x - at.x) ^ 2 + (p.y - at.y) ^ 2 + (p.z - at.z) ^ 2
-			-- walls and floors are big parts whose middle is far: a small thing near the spot wins
-			if d < bd then best, bd = p, d end
+		if type(p.x) == "number" and not taken[partKey(p)] and (not MG or not MG.zone or not MG.zone.points or inside(MG.zone, p.x, p.y, p.z)) then
+			-- distance from the view line (the part's middle), and from the spot looked at
+			local vx, vy, vz = p.x - from.x, p.y - from.y, p.z - from.z
+			local along = vx * dir.x + vy * dir.y + vz * dir.z
+			local ox, oy, oz = vx - dir.x * along, vy - dir.y * along, vz - dir.z * along
+			local line = math.sqrt(ox * ox + oy * oy + oz * oz)
+			local spot = math.sqrt((p.x - at.x) ^ 2 + (p.y - at.y) ^ 2 + (p.z - at.z) ^ 2)
+			local score = line + spot * 0.5 + (p.kind == 15 and 0 or 1.5)
+			table.insert(out, { part = p, score = score })
 		end
 	end
-	return best
+	table.sort(out, function(a, b) return a.score < b.score end)
+	local list = {}
+	for i, c in out do
+		if i > 8 then break end
+		list[i] = c.part
+	end
+	return list
 end
 
 -- The view's line through a spot on the screen (x, y from -1 to 1, y up; a = the page's width / height).
@@ -587,21 +635,53 @@ local function pickTick()
 			local ok, h = pcall(world.raycast, { x = c.x, y = c.y, z = c.z }, { x = c.x + dir.x * 12, y = c.y + dir.y * 12, z = c.z + dir.z * 12 })
 			if ok and type(h) == "table" then hit = { x = h.x, y = h.y, z = h.z } end
 		end
-		pick.part = hit and nearestPart(hit) or nil
+		local list = candidates(hit, { x = c.x, y = c.y, z = c.z }, dir)
+		-- the same spot as before: keep the one the player stepped to with Q / the wheel
+		if pick.list and #list > 0 and pick.list[1] and list[1].model == pick.list[1].model then
+			pick.alt = math.min(pick.alt or 1, #list)
+		else
+			pick.alt = 1
+		end
+		pick.list, pick.hit = list, hit
+		pick.part = list[pick.alt or 1]
 		local p = pick.part
 		if p then
 			pcall(marker.set, "hkpick", { x = p.x, y = p.y, z = p.z, colour = "red", scale = 0.35, alpha = 0.85 })
 		else
 			pcall(marker.clear, "hkpick")
 		end
-		local data = { mode = "pick", model = p and p.model or nil, n = MG and MG.hides or 0, cursor = focused }
+		local data = { mode = "pick", model = p and p.model or nil, n = MG and MG.hides or 0, cursor = focused,
+			alt = pick.alt or 1, of = #(pick.list or {}) }
 		local key = json.encode(data)
 		if key ~= lastHud then lastHud = key; send("mg_hud", data) end
 	end
 	local p = pick.part
-	if (pickPressed("g") or pickPressed("click")) and p then
-		ask("hideadd", { { m = p.model, x = p.x, y = p.y, z = p.z, r = 0.4 } })
-		pick.part = nil
+	local function take(list)
+		local out = {}
+		for _, q in list do
+			taken[partKey(q)] = true
+			table.insert(out, { m = q.model, x = q.x, y = q.y, z = q.z, r = 0.4 })
+		end
+		for i = 1, #out, 100 do ask("hideadd", table.move(out, i, math.min(i + 99, #out), 1, {})) end
+		pick.part, pick.list, pick.alt = nil, nil, 1
+		pickNext = 0 -- the next thing under the aim at once
+	end
+	-- Q or the mouse wheel: the next thing near the aim (a pillow on a sofa, a cup on a table)
+	if (pickPressed("q") or pickPressed("next")) and pick.list and #pick.list > 1 then
+		pick.alt = (pick.alt or 1) % #pick.list + 1
+		pickNext = 0
+	end
+	if (pickPressed("g") or pickPressed("click")) and p then take({ p }) end
+	-- F: every small thing (furniture and clutter) within 0.75 m of the aim, in one go
+	if pickPressed("f") and pick.hit then
+		local ok, parts = pcall(world.parts, 0.75, pick.hit)
+		local list = {}
+		if ok and type(parts) == "table" then
+			for _, q in parts do
+				if type(q.x) == "number" and q.kind == 15 and not taken[partKey(q)] then table.insert(list, q) end
+			end
+		end
+		if #list > 0 then take(list) end
 	end
 	if pickPressed("r") and p and MG then
 		-- every piece of this model inside the footprint
@@ -626,9 +706,18 @@ local function pickTick()
 				end
 			end
 		end
-		if #list > 0 then ask("hideadd", list) end
+		if #list > 0 then
+			for _, q in list do taken[`{q.m}@{math.floor(q.x * 20)},{math.floor(q.y * 20)},{math.floor(q.z * 20)}`] = true end
+			for i = 1, #list, 100 do ask("hideadd", table.move(list, i, math.min(i + 99, #list), 1, {})) end
+			pick.part, pick.list = nil, nil
+			pickNext = 0
+		end
 	end
-	if pickPressed("z") then ask("unhide", { last = true }) end
+	if pickPressed("z") then
+		ask("unhide", { last = true })
+		taken = {} -- what comes back may be picked again
+		pickNext = 0
+	end
 	if pickPressed("tab") then
 		-- cursor up (click things on screen) or down (look around, the middle of the view)
 		local on = not focused
@@ -662,7 +751,8 @@ end)
 RegisterNUICallback("mg_pick", function(_, cb)
 	cb({ ok = CAN_SCAN and CAN_HIDE })
 	if not (CAN_SCAN and CAN_HIDE) or not MG then return end
-	pick = { on = true }
+	pick = { on = true, alt = 1 }
+	taken = {}
 	focus(false)
 	send("mg_pick", true)
 end)
@@ -674,8 +764,9 @@ RegisterNUICallback("mg_peek", function(d, cb)
 	if not CAN_HIDE then return end
 	for _, id in peekIds do pcall(world.unhide, id) end
 	peekIds = {}
-	if type(d) == "table" and type(d.at) == "table" and type(d.m) == "string" then
-		for i, p in d.at do
+	local at = type(d) == "table" and type(d.m) == "string" and (type(d.at) == "table" and d.at or (lastScan and lastScan[d.m] and lastScan[d.m].at))
+	if at then
+		for i, p in at do
 			if i > 40 then break end
 			local id = "hkpeek" .. i
 			if pcall(world.hide, id, { model = d.m, x = p.x, y = p.y, z = p.z, radius = 0.4 }) then table.insert(peekIds, id) end
@@ -687,8 +778,9 @@ end)
 -- Maids: each game walks its own copy of her through the house
 ---------------------------------------------------------------------------
 
-local MAID_MODEL = "359c45c3dc9c9e9c" -- a_f_x_aa_genpop_casual_mixed_mid_00 (Kerosene's list, MIT)
+local MAID_MODEL = "409af0b08675ccdd" -- s_f_x_aa_mansionstaffhousekeeper_00: a housekeeper in uniform
 local lastPeds = ""
+local lastSaid = ""
 
 local function maidsTick()
 	if type(peds) ~= "table" or type(peds.place) ~= "function" then return end
@@ -699,21 +791,102 @@ local function maidsTick()
 		local stops = v.path.stops
 		local door = v.path.door
 		if here and (door.x - here.x) ^ 2 + (door.y - here.y) ^ 2 < 140 * 140 and #list < 4 then
-			local per = v.secs / (#stops + 1)
-			local step = math.floor((t - v.started) / per) + 1
-			local goal = stops[step] or door
+			-- she walks up from the driveway to the door; the game won't walk her through a doorway into
+			-- a house, so from there she's made inside at each spot she cleans and walks to the next one
+			local walkUp = v.walkUp or 15
+			local per = math.max(1, (v.secs - walkUp) / (#stops + 1))
+			local el = t - v.started
+			local from, goal, scen
+			if el < walkUp then
+				from, goal = v.path.start or door, door
+			else
+				local k = math.floor((el - walkUp) / per) + 1
+				local into = (el - walkUp) - (k - 1) * per
+				-- she's made inside once, at the first spot, and from there only walks: a new spot or a
+				-- scenario is a change the game makes on the same person (only a new x/y/z makes her again)
+				from = stops[1] or door
+				if k <= #stops then
+					goal = stops[k]
+					if k == 1 or into >= 6 then
+						local list_ = type(v.scenarios) == "table" and v.scenarios or { "BAE80858" }
+						scen = list_[(k - 1) % #list_ + 1]
+					end
+				else
+					goal = door
+				end
+			end
 			local model = (type(v.model) == "string" and v.model ~= "") and v.model or MAID_MODEL
 			model = model:gsub("^0x", "")
-			table.insert(list, { x = door.x, y = door.y, z = door.z, heading = 0, model = model,
-				walk = { x = goal.x, y = goal.y, z = goal.z } })
+			local face = (el < walkUp and door) or stops[2] or door
+			local one = { x = from.x, y = from.y, z = from.z, heading = math.deg(math.atan2(face.y - from.y, face.x - from.x)) - 90, model = model }
+			if goal then one.walk = { x = goal.x, y = goal.y, z = goal.z } end
+			if scen then one.scenario = scen end
+			table.insert(list, one)
 		end
 		if t - v.started > v.secs + 5 then maids[pid] = nil end
 	end
 	local key = json.encode(list)
 	if key ~= lastPeds then
-		local ok, res = pcall(peds.place, list)
+		local ok, res, why = pcall(peds.place, list)
 		if ok and res ~= false then lastPeds = key end
+		if key ~= lastSaid then lastSaid = key; print(`[HEADKNOCKA-HOUSING] maids placed: {#list} ({ok and tostring(res) or "error"} {tostring(why or (not ok and res) or "")})`) end
 	end
+end
+
+
+-- Where she cleans: the pieces the owner placed (the server's list), then the house's own furniture
+-- (the game's parts inside the footprint that the cleaner didn't take out), spread out over the house,
+-- up to v.stops spots. Each spot is beside the piece, a little toward the middle of the house.
+local function maidStops(pid, v)
+	local want = math.clamp(tonumber(v.stops) or 6, 1, 12)
+	local out = {}
+	for _, s in v.path.stops or {} do
+		if #out >= want then break end
+		table.insert(out, s)
+	end
+	local z = v.zone
+	if #out >= want or not CAN_SCAN or type(z) ~= "table" or type(z.points) ~= "table" or #z.points < 3 then
+		return #out > 0 and out or (v.path.stops or {})
+	end
+	local cx, cy, r = 0, 0, 0
+	for _, q in z.points do cx += q.x; cy += q.y end
+	cx /= #z.points; cy /= #z.points
+	for _, q in z.points do r = math.max(r, math.sqrt((q.x - cx) ^ 2 + (q.y - cy) ^ 2)) end
+	local door = v.path.door
+	local ok, parts = pcall(world.parts, math.min(50, r + 1), { x = cx, y = cy, z = door.z })
+	if not ok or type(parts) ~= "table" then return #out > 0 and out or v.path.stops end
+	-- what the cleaner took out of this house isn't there to clean
+	local gone = {}
+	for _, h in hides do
+		if h.id == pid then
+			for _, part in h.list or {} do gone[part.m .. ":" .. math.floor(part.x) .. ":" .. math.floor(part.y)] = true end
+		end
+	end
+	local cand = {}
+	for _, part in parts do
+		if type(part.x) == "number" and part.kind == 15 and inside(z, part.x, part.y, part.z)
+			and math.abs(part.z - door.z) < 6 and not gone[tostring(part.model) .. ":" .. math.floor(part.x) .. ":" .. math.floor(part.y)] then
+			table.insert(cand, part)
+		end
+	end
+	-- spread out: far from the spots already chosen
+	local function far(x, y)
+		for _, s in out do
+			if (s.x - x) ^ 2 + (s.y - y) ^ 2 < 3 * 3 then return false end
+		end
+		return true
+	end
+	table.sort(cand, function(a, b) return (a.x - door.x) ^ 2 + (a.y - door.y) ^ 2 < (b.x - door.x) ^ 2 + (b.y - door.y) ^ 2 end)
+	for _, part in cand do
+		if #out >= want then break end
+		if far(part.x, part.y) then
+			local dx, dy = cx - part.x, cy - part.y
+			local d = math.max(0.01, math.sqrt(dx * dx + dy * dy))
+			local step = math.min(0.9, d)
+			table.insert(out, { x = part.x + dx / d * step, y = part.y + dy / d * step, z = part.z + 0.1, base = true })
+		end
+	end
+	return #out > 0 and out or v.path.stops
 end
 
 net.on("hk_housing:maid", function(pid, v)
@@ -723,8 +896,21 @@ net.on("hk_housing:maid", function(pid, v)
 		return
 	end
 	v.started = now()
+	v.path.stops = maidStops(pid, v)
 	maids[pid] = v
+	local here = myPos()
+	print(`[HEADKNOCKA-HOUSING] maid {tostring(v.name)} on her way to {pid}, {here and math.floor(math.sqrt((v.path.door.x - here.x) ^ 2 + (v.path.door.y - here.y) ^ 2)) or "?"} m from you`)
 end)
+
+-- Where a maid is working now, for client.luau (one VM per resource: its globals are shared), which
+-- hides nobody there meanwhile: a FasterMP before #1458 hid her too.
+function HK_MAIDS_AT()
+	local out = {}
+	for _, v in maids do
+		if v.path and v.path.door then table.insert(out, { x = v.path.door.x, y = v.path.door.y }) end
+	end
+	return out
+end
 
 ---------------------------------------------------------------------------
 -- Dev tests (server console `hktest ...`): what the cleaner and the resident stop see
@@ -897,4 +1083,30 @@ net.on("hk_housing:furnreset", function()
 		for _, o in h do pcall(world.remove, o.id) end
 	end
 	furn = {}
+end)
+
+---------------------------------------------------------------------------
+-- The garage panel (E at the blue ring, or Alt at the garage): the server sends what's parked where
+---------------------------------------------------------------------------
+
+local GAR = nil -- the panel's data while it's up
+net.on("hk_housing:garage", function(d)
+	if type(d) ~= "table" then
+		if GAR then GAR = nil; send("gar_close"); focus(false) end
+		return
+	end
+	GAR = d
+	send("gar_open", d)
+	focus(true)
+end)
+
+RegisterNUICallback("gar_do", function(d, cb)
+	cb({ ok = true })
+	if GAR and type(d) == "table" and type(d.what) == "string" then net.emit("hk_housing:gardo", GAR.id, d.what, d.id) end
+end)
+
+RegisterNUICallback("gar_close", function(_, cb)
+	cb({ ok = true })
+	GAR = nil
+	focus(false)
 end)

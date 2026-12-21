@@ -12,8 +12,13 @@ local editing = {} -- staff source -> property id being set up
 EYE = Config.ThirdEye ~= false and type(target) == "table" and type(target.add) == "function"
 eyeSyncRef = nil -- set by the "Third eye" section; places and doors call it when they change
 
+-- Car keys: vehicle id (text) -> { owner = citizenid, keys = { [citizenid] = name } }. Whoever holds
+-- one opens the owner's house garages and takes that car out when it's parked there.
+local carKeys = store.get("carKeys") or {}
+
 local function save()
 	store.set("props", props)
+	store.set("carKeys", carKeys)
 	store.set("nextId", nextId)
 end
 
@@ -227,11 +232,24 @@ local function clearResidents()
 end
 set_interval(2000, function() pcall(clearResidents) end)
 
+-- Someone gave this player a key to one of the owner's cars: the owner's house garages open for them
+-- (the car is only theirs to take out; see hk_housing:gardo).
+local function carKeyFor(player, p)
+	if not player or not p.owner then return false end
+	for _, k in carKeys do
+		if k.owner == p.owner and k.keys[player.citizenid] then return true end
+	end
+	return false
+end
+local function garageAccess(player, p)
+	return hasAccess(player, p) or carKeyFor(player, p)
+end
+
 -- The garage spots this player may use: a blue ring within 5 m and E opens the garage (client.luau).
 local function garagesFor(player)
 	local out = {}
 	for _, p in props do
-		if p.garage and not p.draft and hasAccess(player, p) then
+		if p.garage and not p.draft and garageAccess(player, p) then
 			table.insert(out, { id = p.id, x = p.garage.x, y = p.garage.y, z = p.garage.z, h = p.garage.heading or 0, name = p.nick or p.name })
 		end
 	end
@@ -444,52 +462,183 @@ local function garageName(p)
 	return "hk:" .. p.id
 end
 
-local function garageMenu(player, p)
-	if not hasAccess(player, p) or not p.garage then return end
+-- The garage panel (html/manage.js, "gar_*"): cars parked here, in your other garages (brought here for
+-- Config.DeliveryFee), out on the road (brought back here for Config.RecallFee) and impounded.
+local function garageData(player, p)
 	local list = player:getVehicles() or {}
-	local items, here = {}, 0
-	local fee = Config.DeliveryFee or 100
-	local elsewhere = {}
+	local here, elsewhere, out, impound = {}, {}, {}, {}
 	for _, v in list do
-		if v.state == "stored" then
-			if v.garage == garageName(p) then
-				here += 1
-				table.insert(items, { label = `Take out {v.label}`, right = v.plate, value = v.id })
-			else
-				-- a car parked in another garage: brought here for a fee
-				local home = type(v.garage) == "string" and v.garage:sub(1, 3) == "hk:" and props[v.garage:sub(4)]
-				table.insert(elsewhere, { label = `Bring here: {v.label}`, right = `{v.plate} · {home and home.name or tostring(v.garage)} · {money(fee)}`, value = -v.id })
+		local car_ = { id = v.id, label = v.label or v.model, plate = v.plate, km = math.floor((v.odometer or 0) / 100) / 10 }
+		if v.state == "stored" and v.garage == garageName(p) then
+			table.insert(here, car_)
+		elseif v.state == "stored" then
+			local home = type(v.garage) == "string" and v.garage:sub(1, 3) == "hk:" and props[v.garage:sub(4)]
+			car_.where = home and (home.nick or home.name) or (tostring(v.garage):gsub("^%l", string.upper))
+			table.insert(elsewhere, car_)
+		elseif v.state == "out" then
+			table.insert(out, car_)
+		elseif v.state == "impound" then
+			car_.fee = v.fee
+			table.insert(impound, car_)
+		end
+	end
+	-- the keys to each of your cars, and the cars others gave you a key to
+	for _, group in { here, elsewhere, out, impound } do
+		for _, c in group do
+			local k = carKeys[tostring(c.id)]
+			if k then
+				c.keys = {}
+				for cid, n in k.keys do table.insert(c.keys, { cid = cid, name = n }) end
 			end
 		end
 	end
-	for _, e in elsewhere do table.insert(items, e) end
-	table.insert(items, 1, { label = "Park the car I'm in or next to", value = "park" })
-	if #items == 1 then table.insert(items, { label = "No cars of yours are parked anywhere", value = "none" }) end
-	local pick = player:menu({ title = "Garage: " .. p.name, items = items, near = { x = p.garage.x, y = p.garage.y, z = p.garage.z } })
-	if pick == "park" then
-		if here >= Config.GarageSlots then return player:notify(`This garage holds {Config.GarageSlots} cars.`, "error") end
-		local ok, why = XEL.vehicles.store(player, garageName(p))
-		if ok then player:notify("Parked.", "success") else player:notify("Couldn't park: " .. tostring(why or "no car of yours here"), "error") end
-	elseif type(pick) == "number" then
-		local id = math.abs(pick)
-		-- standing where the car comes out: it would be made on top of them
-		local okp, pos = pcall(function() return player:position() end)
-		if okp and pos and (pos.x - p.garage.x) ^ 2 + (pos.y - p.garage.y) ^ 2 < 2.5 * 2.5 and math.abs(pos.z - p.garage.z) < 3 then
-			return player:notify("Step off the spot where the car comes out first.", "error")
+	local shared = {}
+	for vid, k in carKeys do
+		if k.keys[player.citizenid] then
+			local ok, v = pcall(XEL.vehicles.get, tonumber(vid))
+			if ok and type(v) == "table" and v.citizenid ~= player.citizenid then
+				local home = type(v.garage) == "string" and v.garage:sub(1, 3) == "hk:" and props[v.garage:sub(4)]
+				table.insert(shared, { id = v.id, label = v.label or v.model, plate = v.plate, state = v.state,
+					here = v.state == "stored" and v.garage == garageName(p),
+					where = home and (home.nick or home.name) or (tostring(v.garage or ""):gsub("^%l", string.upper)) })
+			end
 		end
-		if pick < 0 then
-			local fee = Config.DeliveryFee or 100
+	end
+	local nearby = {}
+	for _, o in XEL.nearbyPlayers(player.source, 5) or {} do
+		if o.citizenid ~= player.citizenid then table.insert(nearby, { cid = o.citizenid, name = o.fullname }) end
+	end
+	local okp, pos = pcall(function() return player:position() end)
+	return {
+		shared = shared, nearby = nearby, houseKey = hasAccess(player, p), maxKeys = Config.MaxCarKeys or 4,
+		id = p.id, name = p.nick or p.name, slots = Config.GarageSlots, delivery = Config.DeliveryFee or 100,
+		recall = Config.RecallFee or 250, here = here, elsewhere = elsewhere, out = out, impound = impound,
+		bank = money(player:getMoney("bank")),
+		onSpot = okp and pos and (pos.x - p.garage.x) ^ 2 + (pos.y - p.garage.y) ^ 2 < 2.5 * 2.5 and math.abs(pos.z - p.garage.z) < 3 or false,
+	}
+end
+
+local function garageMenu(player, p)
+	if not garageAccess(player, p) or not p.garage then return end
+	net.emit(player.source, "hk_housing:garage", garageData(player, p))
+end
+
+-- What the garage panel asks: park, take out, bring a car here, recall one that's out.
+net.limit("hk_housing:gardo", 10, 5000)
+net.on("hk_housing:gardo", function(src, pid, what, id)
+	local player = XEL.getPlayer(src)
+	local p = type(pid) == "string" and props[pid] or nil
+	if not player or not p or not p.garage or type(what) ~= "string" then return end
+	XEL.thread(function()
+		if not garageAccess(player, p) then return player:notify("Locked.", "inform") end
+		local ok0, pos = pcall(function() return player:position() end)
+		if not ok0 or not pos or (pos.x - p.garage.x) ^ 2 + (pos.y - p.garage.y) ^ 2 > 12 * 12 then
+			return player:notify("Go back to the garage.", "error")
+		end
+		local function again() net.emit(src, "hk_housing:garage", garageData(player, p)) end
+		local function closePanel() net.emit(src, "hk_housing:garage", nil) end
+		local houseKey = hasAccess(player, p)
+		if not houseKey and what ~= "take" then return player:notify("You only have a key to a car here.", "inform") end
+		if what == "park" then
+			local here = 0
+			for _, v in player:getVehicles() or {} do
+				if v.state == "stored" and v.garage == garageName(p) then here += 1 end
+			end
+			if here >= Config.GarageSlots then player:notify(`This garage holds {Config.GarageSlots} cars.`, "error") return again() end
+			local ok, why = XEL.vehicles.store(player, garageName(p))
+			if ok then player:notify("Parked.", "success") else player:notify("Couldn't park: " .. tostring(why or "no car of yours here"), "error") end
+			return again()
+		end
+		local who = nil
+		if what == "givekey" or what == "takekey" then
+			who = type(id) == "table" and id.cid
+			id = type(id) == "table" and id.id or nil
+		end
+		id = tonumber(id)
+		if not id then return end
+		local mine
+		for _, v in player:getVehicles() or {} do if v.id == id then mine = v break end end
+		if not mine then
+			-- a car someone gave you a key to, parked in this garage
+			local k = carKeys[tostring(id)]
+			if what == "take" and k and k.keys[player.citizenid] then
+				local ok, v = pcall(XEL.vehicles.get, id)
+				if ok and type(v) == "table" and v.state == "stored" and v.garage == garageName(p) then mine = v end
+			end
+			if not mine then return player:notify("That isn't your car.", "error") end
+		end
+		if what == "givekey" or what == "takekey" then
+			if type(who) ~= "string" then return end
+			local key = tostring(id)
+			if what == "takekey" then
+				local k = carKeys[key]
+				if k and k.keys[who] then
+					local n = k.keys[who]
+					k.keys[who] = nil
+					if next(k.keys) == nil then carKeys[key] = nil end
+					save()
+					player:notify(`Took {n}'s key to the {mine.label or "car"} back.`, "inform")
+					local other = XEL.getPlayerByCitizenId(who)
+					if other then
+						other:notify(`Your key to {player.fullname}'s {mine.label or "car"} was taken back.`, "inform")
+						push(other)
+					end
+				end
+				return again()
+			end
+			local other = XEL.getPlayerByCitizenId(who)
+			if not other then return player:notify("They aren't here.", "error") end
+			local okq, opos = pcall(function() return other:position() end)
+			if not okq or not opos or (opos.x - pos.x) ^ 2 + (opos.y - pos.y) ^ 2 > 6 * 6 then return player:notify("Stand next to them.", "error") end
+			carKeys[key] = carKeys[key] or { owner = player.citizenid, keys = {} }
+			local count = 0
+			for _ in carKeys[key].keys do count += 1 end
+			if count >= (Config.MaxCarKeys or 4) then player:notify(`{Config.MaxCarKeys or 4} keys at most.`, "error") return again() end
+			carKeys[key].keys[who] = other.fullname
+			save()
+			push(other)
+			player:notify(`{other.fullname} has a key to your {mine.label or "car"}.`, "success")
+			other:notify(`{player.fullname} gave you a key to their {mine.label or "car"} ({mine.plate}).`, "success", 7000)
+			return again()
+		end
+		if what == "recall" then
+			if mine.state ~= "out" then return again() end
+			local fee = Config.RecallFee or 250
+			if fee > 0 and not player:removeMoney("bank", fee, "Car brought back to " .. p.name) then
+				player:notify("Not enough in the bank.", "error") return again()
+			end
+			local ok, why = XEL.vehicles.recall(id, garageName(p))
+			if not ok then
+				if fee > 0 then player:addMoney("bank", fee, "Car recall refund") end
+				player:notify("Couldn't bring it back: " .. tostring(why), "error")
+			else
+				player:notify(`{mine.label or "Your car"} is parked here now.`, "success")
+			end
+			return again()
+		end
+		if what ~= "take" and what ~= "bring" then return end
+		if mine.state ~= "stored" then return again() end
+		-- standing where the car comes out: it would be made on top of them
+		if (pos.x - p.garage.x) ^ 2 + (pos.y - p.garage.y) ^ 2 < 2.5 * 2.5 and math.abs(pos.z - p.garage.z) < 3 then
+			player:notify("Step off the spot where the car comes out first.", "error")
+			return again()
+		end
+		local fee = 0
+		if mine.garage ~= garageName(p) then
+			fee = Config.DeliveryFee or 100
 			if fee > 0 and not player:removeMoney("bank", fee, "Car delivered to " .. p.name) then
-				return player:notify("Not enough in the bank for the delivery.", "error")
+				player:notify("Not enough in the bank for the delivery.", "error") return again()
 			end
 		end
 		local ok, why = XEL.vehicles.takeOut(player, id, { at = { x = p.garage.x, y = p.garage.y, z = p.garage.z }, heading = p.garage.heading or 0 })
 		if not ok then
-			if pick < 0 and (Config.DeliveryFee or 100) > 0 then player:addMoney("bank", Config.DeliveryFee or 100, "Car delivery refund") end
+			if fee > 0 then player:addMoney("bank", fee, "Car delivery refund") end
 			player:notify("Couldn't take it out: " .. tostring(why), "error")
+			return again()
 		end
-	end
-end
+		closePanel()
+	end)
+end)
 
 local function forSaleMenu(player, p)
 	local items = {}
@@ -563,7 +712,7 @@ net.on("hk_housing:do", function(src, what, arg)
 			-- E at the garage's blue ring
 			local ok, pos = pcall(function() return player:position() end)
 			if not ok or not pos or (pos.x - p.garage.x) ^ 2 + (pos.y - p.garage.y) ^ 2 > 64 then return end
-			if not hasAccess(player, p) then return player:notify("Locked.", "inform") end
+			if not garageAccess(player, p) then return player:notify("Locked.", "inform") end
 			garageMenu(player, p)
 		elseif what == "manage" and p and type(HK) == "table" and HK.openManage then HK.openManage(player, p)
 		elseif what == "cars" then
@@ -956,6 +1105,22 @@ if EYE then
 		for role in p.slot or {} do dropPlace(p, role) end
 	end
 	save()
+	-- Places from older versions that no property remembers any more still drew an E prompt:
+	-- every XEL place of ours goes, whatever made it.
+	set_timeout(3000, function()
+		XEL.thread(function()
+			local n = 0
+			for _, kind in { "hk_door", "hk_storage", "hk_garage" } do
+				local ok, list = pcall(XEL.getPlaces, kind)
+				if ok and type(list) == "table" then
+					for _, pl in list do
+						if type(pl) == "table" and pl.id and pcall(XEL.removePlace, pl.id) then n += 1 end
+					end
+				end
+			end
+			if n > 0 then print(`[HEADKNOCKA-HOUSING] third eye: {n} old E prompt place(s) taken away`) end
+		end)
+	end)
 	set_timeout(1500, eyeSyncAll)
 	set_interval(2000, eyeSyncAll)
 	XEL.on("playerLoaded", function() set_timeout(500, eyeSyncAll) end)
@@ -1022,6 +1187,35 @@ local function eyePicked(src, option, data)
 		end
 	end)
 end
+
+-- HEADKNOCKA-SPAWN asks for a character's homes: {{label, x, y, z, h?}}, every house they own or rent,
+-- then the ones they hold a key to. Where: the owner's "Wake up here" spot, else inside by the storage,
+-- else the middle of the footprint at the front door's height, else the front door.
+provide("homes", function(cid)
+	if type(cid) ~= "string" then return {} end
+	local mine, keyed = {}, {}
+	for _, p in props do
+		if p.owner and not p.draft and (p.owner == cid or (p.keys or {})[cid]) then
+			local at = p.spawn_at or p.storage_at
+			local d = p.doors[1]
+			if not at and type(p.zone) == "table" and type(p.zone.points) == "table" and #p.zone.points >= 3 and d then
+				local cx, cy = 0, 0
+				for _, q in p.zone.points do cx += q.x; cy += q.y end
+				at = { x = cx / #p.zone.points, y = cy / #p.zone.points, z = d.z }
+			end
+			at = at or d
+			if at then
+				local row = { label = p.nick or p.name, x = at.x, y = at.y, z = at.z, h = at.h,
+					desc = p.owner == cid and (p.mode == "rent" and "Your place (renting)" or "Your place") or `Key from {p.ownerName or "the owner"}` }
+				table.insert(p.owner == cid and mine or keyed, row)
+			end
+		end
+	end
+	table.sort(mine, function(a, b) return a.label < b.label end)
+	table.sort(keyed, function(a, b) return a.label < b.label end)
+	for _, r in keyed do table.insert(mine, r) end
+	return mine
+end)
 
 if EYE then
 	-- HEADKNOCKA-TARGET hands picks here (it checked distance and who may see it).
@@ -1371,6 +1565,12 @@ HK = {
 	isOwner = isOwner, hasAccess = hasAccess, insideZone = insideZone, accessSources = accessSources,
 	setAll = setAll, keysMenu = keysMenu, sell = sell, stashId = stashId,
 	eyeSync = function(p) if eyeSyncRef then pcall(eyeSyncRef, p) end end,
+	-- the maid's visit: every door open while she's in, then each back as its owner left it
+	maidDoors = function(p, open)
+		for _, d in p.doors or {} do
+			if open then openDoors(d) elseif d.locked ~= false then closeThenLock(d) end
+		end
+	end,
 }
 
 on("resource_stopping", function()

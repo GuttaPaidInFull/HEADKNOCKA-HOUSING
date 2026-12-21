@@ -15,8 +15,12 @@ no teleports: people walk into the real place, through its real doors.
   tenant plays.
 - Real doors lock and unlock. Keys can be given to friends and taken back.
 - Storage (an XEL stash per house) and a garage at every property.
-- Garage: a blue ring shows within 5 m. Press E to park, take a car out, or have a car brought over
-  from another garage for a fee.
+- Garage: a blue ring shows within 5 m. Press E for the garage screen: park, take a car out, have a
+  car brought over from another garage, or park one that's out back here, each for a fee.
+- Car keys: give a key to someone next to you from the garage screen. They open your house garages
+  and take that car out when it's parked there.
+- Spawn at home: works with a spawn selector that asks for `homes` (HEADKNOCKA-SPAWN does). Every
+  house you own, rent or hold a key to is listed; set the exact spot with "Wake up here".
 - Third eye (hold Left Alt) on doors, storage, garage and lamps.
 - Phone apps: Properties (your places, for sale, for rent, waypoint, lock all, keys, sell) and
   Garage (where every car is, bring one back).
@@ -27,10 +31,11 @@ no teleports: people walk into the real place, through its real doors.
   fine-tune it, copy it, or send it to storage.
 - Lamps that light the room: switch them on and off, pick from 10 colours and 3 brightness levels,
   and add wall switches.
-- Maid service: one-time, daily or live-in. She walks through the house cleaning.
+- Maid service: one-time, daily or live-in. A housekeeper walks up the drive, comes in and wipes down
+  the house's own furniture and the pieces you placed, spot by spot.
 - Clean up room: clear the game's own furniture and clutter, all at once or piece by piece
   (point and remove), and bring any of it back.
-- Rename the place, move the storage, set a wardrobe spot, and let key holders decorate.
+- Rename the place, move the storage, set a wardrobe spot and a spawn spot, and let key holders decorate.
 
 **For staff**
 - `/housingcreator`: a 5-step panel to set up a property (details, doors, storage, garage, publish),

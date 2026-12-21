@@ -157,3 +157,52 @@
 #mgPick.cursor{pointer-events:auto;cursor:crosshair}
 #mgPick.cursor .pill,#mgPick.cursor .keys,#mgPick.cursor .now{pointer-events:none}
 #mg .note b,#mg .card b{display:inline!important}
+
+/* ---- 1.8.1 tab polish ---- */
+#mg .card.note{display:block}
+#mg .card.note b{display:inline}
+#mg .shopbar{display:flex;align-items:center;gap:8px}
+#mg .shopbar .field{flex:1;min-width:0}
+#mg .chip{height:34px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:var(--soft);font:700 12px var(--ui);cursor:pointer;white-space:nowrap}
+#mg .chip.on{color:#fff;border-color:rgba(54,214,255,.6);background:rgba(54,214,255,.12)}
+#mg .pill2{height:34px;display:inline-flex;align-items:center;gap:5px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.05);font-size:12px;color:var(--soft);white-space:nowrap}
+#mg .pill2 b{color:#fff;font-size:13px}
+#mg .grid{grid-template-columns:repeat(5,1fr) !important;gap:10px !important}
+#mg .grid .item{padding:8px !important;gap:4px !important;display:flex;flex-direction:column;text-align:left}
+#mg .grid .item .art{height:74px !important;position:relative}
+#mg .grid .item .art .ic{width:30px;height:30px}
+#mg .grid .item .nm{font-size:13px;font-weight:700;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:31px}
+#mg .grid .item .pr{font-size:12px;font-weight:800;color:var(--cy)}
+#mg .tag{position:absolute;top:6px;font-style:normal;font-size:9px;font-weight:800;letter-spacing:.08em;padding:2px 6px;border-radius:6px}
+#mg .tag.lit{left:6px;background:rgba(255,214,102,.18);color:#ffd666}
+#mg .tag.own{right:6px;background:rgba(54,214,255,.18);color:var(--cy)}
+#mg .owned{display:flex;align-items:center;gap:14px;font-size:13px;color:var(--soft)}
+#mg .owned b{color:#fff}
+#mg .tgrid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-content:start;padding-right:4px}
+#mg .titem{border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);padding:8px;display:flex;flex-direction:column;gap:3px}
+#mg .titem .art{position:relative;height:64px;border-radius:10px;display:grid;place-items:center;background:radial-gradient(circle at 50% 70%,rgba(167,123,255,.2),rgba(255,255,255,.02) 70%)}
+#mg .titem .art .ic{width:28px;height:28px}
+#mg .titem .nm{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mg .titem .sub{font-size:11px}
+#mg .titem .acts{display:flex;gap:6px;margin-top:4px}
+#mg .titem .acts .big-btn{flex:1;height:32px;font-size:12px;border-radius:9px}
+#mg .list2.tight{gap:6px !important}
+#mg .list2.tight .li{min-height:48px !important;padding:6px 8px !important;gap:8px !important}
+#mg .list2.tight .grow b{font-size:14px}
+#mg .list2.tight .sub{font-size:11px}
+#mg .lico{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:rgba(54,214,255,.12);color:var(--cy);flex:none}
+#mg .lico .ic{width:18px;height:18px}
+#mg .btn.ico{width:32px;height:32px;padding:0;display:grid;place-items:center;border-radius:9px}
+#mg .btn.ico .ic{width:16px;height:16px}
+#mg .btn.ico.danger:hover{color:var(--pk);border-color:rgba(255,61,154,.5)}
+#mg .avatar{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:800 22px var(--ui);color:#0b0c10;flex:none}
+#mg .maidcard{background:linear-gradient(160deg,rgba(54,214,255,.08),rgba(255,61,154,.05) 70%,rgba(255,255,255,.03))}
+#mg .checks{display:flex;flex-direction:column;gap:9px}
+#mg .checks span{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--soft)}
+#mg .checks .ic{width:16px;height:16px;color:var(--cy);flex:none}
+#mg .ic{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#mg .maidcard .lbl{display:block;margin-bottom:3px}
+#mg .maidcard,#mg .maidcard + .card{flex:none !important}
+#mg .grid .item{height:auto !important;min-height:0 !important}
+#mg .grid .item .nm{min-height:0}
+#mg .grid .item .art{height:64px !important;margin-bottom:4px}

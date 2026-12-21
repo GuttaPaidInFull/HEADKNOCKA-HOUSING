@@ -64,6 +64,58 @@ local function circleOf(spot)
 	return { x = spot.x, y = spot.y, z = spot.z }, math.min(50, spot.r or 10)
 end
 
+-- A drawn footprint covered with small circles (CoverRadius m, every CoverStep m), each kept inside it or
+-- just past its walls: people and cars on the street and pavement around a house are never inside
+-- one, as they were inside the single circle around the whole footprint (seen 2026-12-21).
+local covers = {} -- spot key -> {circles}
+local function insidePoly(pts, x, y)
+	local inPoly, j = false, #pts
+	for i = 1, #pts do
+		local a, b = pts[i], pts[j]
+		if (a.y > y) ~= (b.y > y) and x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x then inPoly = not inPoly end
+		j = i
+	end
+	return inPoly
+end
+local function coverOf(spot, pad)
+	local z = spot.zone
+	if type(z) ~= "table" or type(z.points) ~= "table" or #z.points < 3 then return nil end
+	local key = `{spot.x},{spot.y},{pad}`
+	if covers[key] then return covers[key] end
+	local pts = z.points
+	local minx, miny, maxx, maxy = math.huge, math.huge, -math.huge, -math.huge
+	for _, q in pts do
+		minx, miny = math.min(minx, q.x), math.min(miny, q.y)
+		maxx, maxy = math.max(maxx, q.x), math.max(maxy, q.y)
+	end
+	local step = Config.CoverStep or 4
+	local r = (Config.CoverRadius or 3) + pad
+	local mid = ((z.zmin or spot.z) + (z.zmax or spot.z)) / 2
+	local out = {}
+	local y = miny + step / 2
+	while y < maxy + step / 2 do
+		local x = minx + step / 2
+		while x < maxx + step / 2 do
+			if insidePoly(pts, x, y) then table.insert(out, { x = x, y = y, z = mid, r = r }) end
+			x += step
+		end
+		y += step
+	end
+	if #out == 0 then
+		local at, rr = circleOf(spot)
+		out = { { x = at.x, y = at.y, z = at.z, r = rr } }
+	end
+	covers[key] = out
+	return out
+end
+-- The circles to clear for a spot: its footprint's cover, or one circle (no footprint drawn).
+local function areasOf(spot, pad)
+	local c = coverOf(spot, pad)
+	if c then return c end
+	local at, r = circleOf(spot)
+	return { { x = at.x, y = at.y, z = at.z, r = r + pad } }
+end
+
 local told = false
 local inside_ = false -- in (or right by) an owned place: cleared every frame
 print("[HEADKNOCKA-HOUSING] resident stop: hide_area " .. tostring(type(peds) == "table" and type(peds.hide_area) == "function") .. ", hold_area " .. tostring(type(peds) == "table" and type(peds.hold_area) == "function") .. "; cleaner: world.parts " .. tostring(type(world) == "table" and type(world.parts) == "function"))
@@ -85,13 +137,24 @@ local function clearResidents()
 	if ok and busy == true then return false end
 	local close = false
 	inside_ = false
+	-- a house a maid is working in: nobody hidden there till she's done (she's a placed person;
+	-- a FasterMP before #1458 would hide her as one of the game's)
+	local okM, maidsAt = pcall(function() return HK_MAIDS_AT and HK_MAIDS_AT() end)
+	if not okM or type(maidsAt) ~= "table" then maidsAt = {} end
 	for _, spot in owned do
 		local dx, dy = here.x - spot.x, here.y - spot.y
-		if math.abs(dx) < 150 and math.abs(dy) < 150 then
-			local at, r = circleOf(spot)
+		local maidHere = false
+		for _, m in maidsAt do
+			if (m.x - spot.x) ^ 2 + (m.y - spot.y) ^ 2 < 40 * 40 then maidHere = true break end
+		end
+		if not maidHere and math.abs(dx) < 150 and math.abs(dy) < 150 then
 			-- dev build from 2026-12-21: keep them, unseen and still, so the game stops making new
-			-- ones (taken away, a new one came every 10 s); older builds take them away
-			if type(peds.hide_area) == "function" then pcall(peds.hide_area, r, at) else pcall(peds.clear_area, r, at) end
+			-- ones (taken away, a new one came every 10 s); older builds take them away.
+			-- Only inside the footprint: neighbours walking past and the street stay.
+			for _, a in areasOf(spot, 0) do
+				local at = { x = a.x, y = a.y, z = a.z }
+				if type(peds.hide_area) == "function" then pcall(peds.hide_area, a.r, at) else pcall(peds.clear_area, a.r, at) end
+			end
 			local d2 = dx * dx + dy * dy
 			if d2 < Config.ResidentFastRange ^ 2 then close = true end
 			if d2 < (Config.ResidentInsideRange or 30) ^ 2 then inside_ = true end
@@ -121,6 +184,33 @@ end)
 
 -- Garages: a small blue ring on the ground within 5 m of a garage you may use; at it, E opens it.
 local garages = {}
+
+-- The game's own cars (parked ones on the drive, at the kerb, in the yard) go from owned places, as its
+-- residents do: car.clear_street takes only what the game made itself. Cars a server or a script made
+-- (XEL garages, staff cars), any player's car (one they drive, or a car they took and left there) and
+-- the one you sit in always stay. Each game makes its own, so each game clears its own.
+local CAN_CARS = type(car) == "table" and type(car.clear_street) == "function"
+set_interval(1000, function()
+	if not CAN_CARS or Config.ClearCars == false or #owned == 0 then return end
+	local m = me()
+	local p = m and player(m.id)
+	local here = p and p.pos
+	if not here then return end
+	local extra = Config.CarClearExtra or 1
+	for _, spot in owned do
+		if (here.x - spot.x) ^ 2 + (here.y - spot.y) ^ 2 < 150 * 150 then
+			for _, a in areasOf(spot, extra) do
+				pcall(car.clear_street, math.max(1, math.min(100, a.r)), { x = a.x, y = a.y, z = a.z })
+			end
+		end
+	end
+	-- where its cars come out: kept clear, so a car taken out never lands on one of the game's
+	for _, g in garages do
+		if g.cx and (here.x - g.cx) ^ 2 + (here.y - g.cy) ^ 2 < 150 * 150 then
+			pcall(car.clear_street, Config.GarageClearRadius or 4, { x = g.cx, y = g.cy, z = g.z })
+		end
+	end
+end)
 -- The ring stands beside where the car comes out (Config.GarageRingSide metres to its right), never
 -- on it: a car made on top of the player pushes them through the ground (seen 2026-12-21).
 net.on("hk_housing:garages", function(list_)

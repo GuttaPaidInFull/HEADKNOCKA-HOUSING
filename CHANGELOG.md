@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.8.1 (2026-12-21)
+- Garage screen in place of the plain list: spaces used, cars parked here, cars in your other garages
+  (brought over for `DeliveryFee`), cars out on the road (parked back here for `RecallFee`), impounded cars.
+- Car keys: up to `MaxCarKeys` per car, given to someone next to you and taken back from the garage screen.
+- Spawn at home: `provide("homes")` for spawn selectors, every house you own, rent or hold a key to;
+  a "Wake up here" spot in Manage property.
+- Maid: walks up from the drive, the doors stand open while she's in, she cleans the house's own
+  furniture as well as placed pieces (`MaidStops`), wipes down at each spot (`MaidScenarios`), in a
+  housekeeper's uniform (`MaidModel`). Never hidden by the resident stop.
+- Only the footprint is cleared: neighbours and traffic on the road and sidewalk stay
+  (`CarClearExtra`, `GarageClearRadius`, `CoverRadius`, `CoverStep`). The game's parked cars around the
+  house are cleared; yours and other players' never are.
+- Third eye: the old E prompts at doors, storage and the garage are taken away.
+- Clean up room: faster point and remove (Q / wheel for the next piece, F for every small piece
+  there), the room list fits the page again, the list applies at once.
+- Manage property: denser shop (sort, icons by piece, owned badges), Furniture tab with search,
+  storage tiles and compact rows, a Maid status card.
+- Fixed: picking up a piece in Decorate could stop Manage property working (`clearPreview`).
+
 ## 1.8.0 (2026-12-21): first public release
 - Garage: a blue ring within 5 m, E to open. Cars parked in other garages can be brought over (`DeliveryFee`). The ring stands beside the spot where the car comes out, and anyone standing on that spot is refused, so the car never spawns on top of you.
 - A sold, lost or evicted house sends the cars in its garage to `ReleaseGarage`.

@@ -28,6 +28,23 @@
     tv: 'M3 5h18v11H3zM8 20h8',
     gym: 'M4 10v4M7 8v8M17 8v8M20 10v4M7 12h10',
     tree: 'M12 3l6 8h-4l4 6H6l4-6H6zM12 17v4',
+    table: 'M3 9h18M5 9v10M19 9v10M3 9l2-4h14l2 4',
+    rug: 'M4 6h16v12H4zM4 9h16M4 15h16',
+    pic: 'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4',
+    copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+    coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.6 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5',
+    check: 'M5 12l5 5 9-10',
+    clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
+  };
+  // an icon for a piece by its name, else its room's
+  const iconFor = (name, room) => {
+    const n = String(name || '').toLowerCase();
+    const rules = [[/lamp|light|lantern|candle|chandelier/, 'bulb'], [/bed|mattress|crib/, 'bed'], [/sofa|couch|armchair|loveseat|recliner/, 'sofa'],
+      [/table|desk|counter|bar /, 'table'], [/chair|stool|seat|bench/, 'chair'], [/tv|screen|monitor|speaker|console|pc|computer/, 'tv'],
+      [/plant|tree|flower|bush|cactus|vase/, 'plant'], [/rug|carpet|mat/, 'rug'], [/picture|painting|frame|poster|art/, 'pic'],
+      [/weight|treadmill|bike|gym|bag/, 'gym'], [/shelf|cabinet|wardrobe|drawer|dresser|box|crate|safe|fridge/, 'box']];
+    for (const [re, k] of rules) if (re.test(n)) return k;
+    return ROOM_ICON[room] || 'box';
   };
   const svg = (k, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[k] || I.box}"/></svg>`;
   const ROOM_ICON = { living: 'sofa', bedroom: 'bed', kitchen: 'chair', office: 'tv', lighting: 'bulb', decor: 'plant', storage: 'box', outdoor: 'tree', gym: 'gym' };
@@ -68,6 +85,8 @@
   <div class="keys">
     <span class="lbl">CONTROLS</span>
     <span><span class="key cy">G</span> remove what you look at</span>
+    <span><span class="key">Q</span> next thing near the aim</span>
+    <span><span class="key">F</span> remove everything small here</span>
     <span><span class="key">R</span> remove every one like it</span>
     <span><span class="key">Z</span> put the last back</span>
     <span><span class="key">Tab</span> cursor on / off (then click things)</span>
@@ -124,6 +143,7 @@
       <div class="rows2">
         ${h.owner ? `<button class="rowbtn" data-a="spot:storage">${svg('box')}Move storage here<em>${h.storageSpot ? 'set' : 'not set'}</em></button>
         <button class="rowbtn" data-a="spot:wardrobe">${svg('shirt')}Put the wardrobe here<em>${h.wardrobeSpot ? 'set' : 'not set'}</em></button>
+        <button class="rowbtn" data-a="spot:spawn">${svg('bed')}Wake up here (spawn screen)<em>${h.spawnSpot ? 'set' : 'not set'}</em></button>
         <button class="rowbtn" data-a="keys">${svg('key')}Keys<em>${h.keys} given</em></button>
         <button class="rowbtn" data-a="rename">${svg('pen')}Rename<em>${esc(h.name)}</em></button>
         <button class="rowbtn" data-a="lockall">${svg('door')}${h.locked > 0 ? 'Unlock every door' : 'Lock every door'}<em>${h.locked} of ${h.doors} locked</em></button>
@@ -148,18 +168,22 @@
   function shop() {
     const rooms = CAT.rooms || []; const all = CAT.items || [];
     const q = M.q.trim().toLowerCase();
-    const list = all.filter((x) => (q ? x.name.toLowerCase().includes(q) : x.room === M.cat)).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+    const sorts = { name: (a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }), low: (a, b) => a.price - b.price || a.name.localeCompare(b.name), high: (a, b) => b.price - a.price || a.name.localeCompare(b.name) };
+    const list = all.filter((x) => (q ? x.name.toLowerCase().includes(q) : x.room === M.cat)).sort(sorts[M.sort || 'name']);
     const sel = M.pick && CAT.byId && CAT.byId[M.pick];
+    const have = (id) => ({ stock: (arr(H().stock).find((s) => s.i === id) || {}).c || 0, placed: arr(H().placed).filter((f) => f.i === id).length });
     return `<nav class="cats">${rooms.map((r) => `<button class="cat ${!q && M.cat === r.id ? 'on' : ''}" data-cat="${r.id}">${esc(r.name)}<small>${all.filter((x) => x.room === r.id).length}</small></button>`).join('')}</nav>
     <div class="mg-col" style="flex:1">
-      <input id="mgQ" class="field" placeholder="Search sofas, beds, lamps…" value="${esc(M.q)}" autocomplete="off">
-      <div class="grid">${list.slice(0, 240).map((x) => `<button class="item ${M.pick === x.id ? 'on' : ''}" data-pick="${x.id}"><div class="art">${svg(ROOM_ICON[x.room])}</div><div class="row"><span class="nm">${esc(x.name)}</span><span class="pr">${money(x.price)}</span></div></button>`).join('') || '<span class="empty">Nothing by that name.</span>'}</div>
+      <div class="shopbar"><input id="mgQ" class="field" placeholder="Search sofas, beds, lamps…" value="${esc(M.q)}" autocomplete="off">
+        <span class="lbl" style="white-space:nowrap">${list.length} PIECES</span>
+        ${[['name', 'A–Z'], ['low', 'Price ↑'], ['high', 'Price ↓']].map(([k, n]) => `<button class="chip ${(M.sort || 'name') === k ? 'on' : ''}" data-sort="${k}">${n}</button>`).join('')}</div>
+      <div class="grid">${list.slice(0, 240).map((x) => { const h = have(x.id); return `<button class="item ${M.pick === x.id ? 'on' : ''}" data-pick="${x.id}"><div class="art">${svg(iconFor(x.name, x.room))}${x.light ? '<i class="tag lit">LIGHT</i>' : ''}${h.stock + h.placed ? `<i class="tag own">${h.stock + h.placed} OWNED</i>` : ''}</div><span class="nm">${esc(x.name)}</span><span class="pr">${money(x.price)}</span></button>`; }).join('') || '<span class="empty">Nothing by that name.</span>'}</div>
       <div class="foot"><span>Up to <b>${H().max} pieces</b> placed per house</span><span>Sells back for <b>half</b></span><span>Paid from your bank</span><span style="margin-left:auto">Bank ${esc(H().bank)}</span></div>
     </div>
     <aside class="buybox card">${sel ? `
-      <button class="art" data-a="look" aria-label="Preview ${esc(sel.name)}">${svg(ROOM_ICON[sel.room])}<small>Click to preview</small></button>
+      <button class="art" data-a="look" aria-label="Preview ${esc(sel.name)}">${svg(iconFor(sel.name, sel.room))}<small>Click to preview</small></button>
       <span class="chrome" style="font-size:30px;line-height:1">${esc(sel.name.toUpperCase())}</span>
-      <span class="mono-sm">${esc(sel.src || '')}</span>
+      <div class="owned"><span><b>${have(sel.id).stock}</b> in storage</span><span><b>${have(sel.id).placed}</b> placed</span><span class="mono-sm" style="margin-left:auto">${esc(sel.src || '')}</span></div>
       <span class="note">${sel.light ? '<b>Lights up</b> (switch it in Lights). ' : ''}Goes to this house's furniture storage, then place it with Decorate.</span>
       <div class="qty" style="margin-top:auto"><span class="lbl">QTY</span><button class="btn" data-qty="-1" aria-label="One less">−</button><b style="font-size:18px">${M.qty}</b><button class="btn" data-qty="1" aria-label="One more">+</button><span class="chrome" style="margin-left:auto;font-size:32px">${money(sel.price * M.qty)}</span></div>
       <div style="display:flex;gap:10px"><button class="btn" style="flex:1;height:48px" data-a="look">${svg('search')} Preview</button><button class="btn" style="flex:1;height:48px" data-a="try">Try in room</button></div>
@@ -169,15 +193,24 @@
 
   function storage() {
     const h = H();
-    const placed = arr(h.placed); const stock = arr(h.stock);
-    return `<div class="mg-col" style="flex:1"><span class="lbl">IN STORAGE · NOT PLACED</span><div class="list2">
-      ${stock.map((s) => `<div class="li"><span style="color:var(--pu)">${svg('box')}</span><div class="grow"><b>${esc(s.n)}</b><span class="sub">× ${s.c} · ${money(s.p)} each</span></div>
-        <button class="btn sm" data-hold="${s.i}" data-n="${esc(s.n)}">Place</button>${h.owner ? `<button class="btn sm danger" data-sellstock="${s.i}">Sell ${money(s.p / 2)}</button>` : ''}</div>`).join('') || '<span class="empty">Nothing in storage. Buy furniture in the shop.</span>'}
-    </div></div>
-    <div class="mg-col" style="flex:1"><span class="lbl">PLACED IN THE HOUSE · ${placed.length} / ${h.max}</span><div class="list2">
-      ${placed.map((f) => `<div class="li"><span style="color:var(--cy)">${svg('sofa')}</span><div class="grow"><b>${esc(f.n)}</b><span class="sub">turned ${Math.round(f.h || 0)}°</span></div>
-        <button class="btn sm" data-dup="${f.id}">Copy</button><button class="btn sm" data-store="${f.id}">To storage</button>${h.owner ? `<button class="btn sm danger" data-sell="${f.id}">Sell</button>` : ''}</div>`).join('') || '<span class="empty">Nothing placed yet. Decorate to put pieces in.</span>'}
-    </div></div>`;
+    const q = (M.fq || '').trim().toLowerCase();
+    const hit = (n) => !q || String(n).toLowerCase().includes(q);
+    const placed = arr(h.placed).filter((f) => hit(f.n)); const stock = arr(h.stock).filter((s) => hit(s.n));
+    const stockN = arr(h.stock).reduce((a, s) => a + s.c, 0);
+    return `<div class="mg-col" style="flex:1.15">
+      <div class="shopbar"><input id="mgFQ" class="field" placeholder="Find a piece you own…" value="${esc(M.fq || '')}" autocomplete="off">
+        <span class="pill2"><b>${arr(h.placed).length}</b> / ${h.max} placed</span><span class="pill2"><b>${stockN}</b> in storage</span><span class="pill2"><b>${money(h.value)}</b> value</span></div>
+      <span class="lbl">IN STORAGE · NOT PLACED</span>
+      <div class="tgrid">${stock.map((s) => `<div class="titem"><div class="art">${svg(iconFor(s.n))}<i class="tag own">× ${s.c}</i></div>
+        <span class="nm">${esc(s.n)}</span><span class="sub">${money(s.p)} each</span>
+        <div class="acts"><button class="grad big-btn sm" data-hold="${s.i}" data-n="${esc(s.n)}">Place</button>${h.owner ? `<button class="btn sm ico danger" title="Sell one for ${money(s.p / 2)}" data-sellstock="${s.i}">${svg('coin')}</button>` : ''}</div></div>`).join('') || `<span class="empty">${q ? 'Nothing in storage by that name.' : 'Nothing in storage. Buy furniture in the shop.'}</span>`}</div>
+    </div>
+    <div class="mg-col" style="flex:1">
+      <span class="lbl">PLACED IN THE HOUSE · ${arr(h.placed).length} / ${h.max}</span>
+      <div class="list2 tight">${placed.map((f) => `<div class="li"><span class="lico">${svg(iconFor(f.n))}</span><div class="grow"><b>${esc(f.n)}</b><span class="sub">${f.l ? (f.on ? 'light on · ' : 'light off · ') : ''}turned ${Math.round(f.h || 0)}°</span></div>
+        <button class="btn sm ico" title="Copy it" data-dup="${f.id}">${svg('copy')}</button><button class="btn sm ico" title="To storage" data-store="${f.id}">${svg('box')}</button>${h.owner ? `<button class="btn sm ico danger" title="Sell it" data-sell="${f.id}">${svg('coin')}</button>` : ''}</div>`).join('') || `<span class="empty">${q ? 'Nothing placed by that name.' : 'Nothing placed yet. Decorate to put pieces in.'}</span>`}
+      </div>
+    </div>`;
   }
 
   const LCOL = [['warm', '#ffce96'], ['white', '#fffff5'], ['cool', '#aacdff'], ['red', '#ff3232'], ['pink', '#ff50b4'], ['purple', '#a05aff'], ['blue', '#326eff'], ['cyan', '#36d6ff'], ['green', '#46ff8c'], ['orange', '#ff8c28']];
@@ -212,23 +245,30 @@
         ${m.plan && m.plan !== 'once' ? '<button class="btn danger" style="height:52px" data-maid="cancel">Stop visits</button>' : ''}
       </div></div>
     <div class="mg-col" style="flex:1">
-      <div class="card mg-col"><span class="lbl">${m.busy ? 'SHE IS IN' : 'HOUSE'}</span>
-        <div style="display:flex;align-items:center;gap:14px"><span class="grad" style="width:44px;height:44px;border-radius:50%"></span>
-          <div style="flex:1"><b style="font-size:16px">${m.busy ? esc(m.name || 'The maid') + ' is cleaning' : m.plan === 'daily' ? 'Next visit ' + esc(m.next || '') : m.plan === 'live' ? 'Live-in: next round ' + esc(m.next || '') : 'No maid hired'}</b>
-          <div class="bar" style="margin-top:8px"><i style="width:${h.clean}%"></i></div><span class="sub" style="font-size:13px;color:var(--soft)">${h.clean}% clean</span></div></div>
+      <div class="card mg-col maidcard">
+        <div style="display:flex;align-items:center;gap:14px">
+          <span class="avatar grad">${esc((m.name || 'M').slice(0, 1))}</span>
+          <div style="flex:1;min-width:0"><span class="lbl">${m.busy ? 'CLEANING NOW' : m.coming != null ? 'ON HER WAY' : m.plan === 'daily' ? 'DAILY MAID' : m.plan === 'live' ? 'LIVE-IN MAID' : 'NO MAID HIRED'}</span>
+            <b style="font-size:20px;display:block">${m.busy ? esc(m.name || 'The maid') + ' is cleaning' : m.coming != null ? esc(m.name || 'Your maid') + ' arrives in ' + Math.max(1, Math.ceil(m.coming)) + ' s' : m.plan ? 'Next visit ' + esc(m.next || 'soon') : 'Hire one, or call one for a single clean'}</b></div></div>
+        <div><div style="display:flex;justify-content:space-between"><span class="sub">How clean the house is</span><b>${h.clean}%</b></div>
+          <div class="bar" style="margin-top:8px"><i style="width:${h.clean}%"></i></div>
+          <span class="sub" style="font-size:12px">${h.cleanAt ? 'Last cleaned ' + esc(h.cleanAt) : 'Not cleaned yet'} · it gets dirtier every day</span></div>
         ${m.busy ? '<div style="display:flex;gap:8px"><button class="btn" data-a="tip">Tip $50</button><button class="btn" data-maid="home">Send her home</button></div>' : ''}
       </div>
-      <div class="card note">She walks in the front door, goes from piece to piece, puts back anything the game knocked out of place, and leaves. You get a text when she's done. A daily maid is paid when she comes; if you're away, it's paid when you're back.</div>
+      <div class="card mg-col"><span class="lbl">WHAT SHE DOES</span>
+        <div class="checks">${['Comes in the front door, about 20 s after you call her', 'Goes from piece to piece through the house', 'Puts back anything the game knocked out of place', 'Brings the house back to 100% clean', 'Texts you when she leaves'].map((t) => `<span>${svg('check')}${t}</span>`).join('')}</div>
+        <span class="sub" style="font-size:12px">A daily maid is paid each visit; if you're away, when you're back.</span></div>
     </div>`;
   }
 
   function clean() {
     const s = M.scan;
     if (!s) return '<span class="empty">Looking at what the game put in this house…</span>';
+    if (!s.ok && !s.missing) return `<div class="card note" style="flex:1"><b>Couldn't read the room just now.</b><br>Stand inside the house and look again.<br><span class="mono-sm">${esc(s.why || '')}</span><br><button class="grad big-btn" style="height:40px;margin-top:10px;padding:0 18px" data-clean="rescan">Look again</button></div>`;
     if (!s.ok) return `<div class="card note" style="flex:1"><b>Clean up room needs a newer FasterMP.</b><br>It hides the game's own furniture and clutter in this house for everyone, so you start from an empty room. This server or your game doesn't have the two engine calls it uses yet (world.parts and world.hide). Buying and placing furniture works without them.<br><span class="mono-sm">${esc(s.why || '')}</span></div>`;
     const all = M.cleanAll;
     const list = arr(s.list).filter((g) => all || g.kind === 15).sort((a, b) => arr(b.at).length - arr(a.at).length);
-    const n = list.filter((g) => M.scanSel[g.m]).reduce((a, g) => a + arr(g.at).length, 0);
+    const n = list.filter((g) => M.scanSel[g.m]).reduce((a, g) => a + (g.n || arr(g.at).length), 0);
     const hidden = arr(H().hidden);
     const nm = (m) => esc(NAMES[m] || 'Piece ' + m.slice(2, 10));
     return `<div class="mg-col" style="flex:1.4">
@@ -237,7 +277,7 @@
         <span class="lbl" style="margin-left:8px;margin-right:auto">OR TICK FROM THE LIST · ${list.length} KINDS</span>
         <button class="chip ${all ? '' : 'on'}" data-clean="objects">Furniture &amp; clutter</button><button class="chip ${all ? 'on' : ''}" data-clean="everything">Everything</button>
         <button class="btn sm" data-clean="all">Tick all</button><button class="btn sm" data-clean="none">Untick</button><button class="btn sm" data-clean="rescan">Look again</button></div>
-      <div class="list2">${list.map((g) => `<label class="li"><input type="checkbox" ${M.scanSel[g.m] ? 'checked' : ''} data-tick="${g.m}" style="width:20px;height:20px;accent-color:#36d6ff"><div class="grow"><b>${nm(g.m)}</b><span class="sub">${arr(g.at).length} here</span></div><button class="btn sm" data-peek="${g.m}">Peek</button></label>`).join('') || '<span class="empty">Nothing of the game\'s was found in the footprint.</span>'}</div>
+      <div class="list2">${list.map((g) => `<label class="li"><input type="checkbox" ${M.scanSel[g.m] ? 'checked' : ''} data-tick="${g.m}" style="width:20px;height:20px;accent-color:#36d6ff"><div class="grow"><b>${nm(g.m)}</b><span class="sub">${g.n || arr(g.at).length} here</span></div><button class="btn sm" data-peek="${g.m}">Peek</button></label>`).join('') || '<span class="empty">Nothing of the game\'s was found in the footprint.</span>'}</div>
       <button class="grad big-btn" style="height:48px" data-clean="save" ${n ? '' : 'disabled'}>Remove ${n} ticked pieces</button></div>
     <div class="mg-col" style="flex:1">
       <div class="card note"><b>Point and remove</b> is the easy way: look at the thing, press <b>G</b>. <b>R</b> takes every one like it, <b>Z</b> puts the last back. Removed pieces are gone for everyone near the house; keep what you like.</div>
@@ -260,6 +300,7 @@
     if (same) [...$m('#mgView').querySelectorAll('.grid,.list2,.cats')].forEach((el, i) => { if (keep[i] != null) el.scrollTop = keep[i]; });
     M.lastView = M.view + '|' + M.cat + '|' + M.q;
     if (M.view === 'shop') { const q = $m('#mgQ'); if (q && M.focusQ) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
+    if (M.view === 'storage') { const q = $m('#mgFQ'); if (q && M.focusFQ) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
   }
 
   async function scan() {
@@ -291,12 +332,13 @@
     if (d.lbri) { const [f, b] = d.lbri.split(':'); return ask('lampset', { f, bri: +b }); }
     if (d.light) { const [f, on] = d.light.split(':'); return ask('light', { f: f === 'all' ? null : f, on: on === '1' }); }
     if (d.plan) { M.plan = d.plan; return render(); }
+    if (d.sort) { M.sort = d.sort; return render(); }
     if (d.hour) { M.hour = +d.hour; return render(); }
     if (d.maid) {
       if (d.maid === 'home') return ask('maidhome');
       return ask('maid', { plan: d.maid, hour: M.hour });
     }
-    if (d.peek) { const g = arr(M.scan && M.scan.list).find((x) => x.m === d.peek); post('mg_peek', g ? { m: g.m, at: g.at } : null); setTimeout(() => post('mg_peek', null), 3000); return; }
+    if (d.peek) { const g = arr(M.scan && M.scan.list).find((x) => x.m === d.peek); post('mg_peek', g ? { m: g.m } : null); setTimeout(() => post('mg_peek', null), 3000); return; }
     if (d.unhide) return ask('unhide', { m: d.unhide });
     if (d.tick) { M.scanSel[d.tick] = b.checked; return render(); }
     if (d.clean) {
@@ -309,10 +351,11 @@
       else if (d.clean === 'objects') M.cleanAll = false;
       else if (d.clean === 'everything') M.cleanAll = true;
       else if (d.clean === 'save') {
-        const out = [];
-        list.filter((g) => M.scanSel[g.m]).forEach((g) => arr(g.at).forEach((p) => out.push({ m: g.m, x: p.x, y: p.y, z: p.z, r: 0.4 })));
+        const models = list.filter((g) => M.scanSel[g.m]).map((g) => g.m);
         M.scanSel = {};
-        return ask('hideadd', out.slice(0, 400));
+        post('mg_hidemodels', { models });
+        setTimeout(scan, 1500); // the room again, without what just went
+        return render();
       }
       return render();
     }
@@ -339,6 +382,7 @@
   });
   document.addEventListener('input', (e) => {
     if (e.target.id === 'mgQ') { M.q = e.target.value; M.focusQ = true; render(); }
+    if (e.target.id === 'mgFQ') { M.fq = e.target.value; M.focusFQ = true; render(); }
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
@@ -388,9 +432,10 @@
     post('mg_pickaim', { x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2, a: innerWidth / innerHeight });
   });
   document.addEventListener('mousedown', (e) => { if (pickOn() && e.button === 0) post('mg_pickkey', { k: 'click' }); });
+  document.addEventListener('wheel', (e) => { if (pickOn()) post('mg_pickkey', { k: 'next' }); }, { passive: true });
   document.addEventListener('keydown', (e) => {
     if (!pickOn()) return;
-    const k = { g: 'g', r: 'r', z: 'z', tab: 'tab', backspace: 'backspace', h: 'h', escape: 'backspace' }[e.key.toLowerCase()];
+    const k = { g: 'g', r: 'r', z: 'z', q: 'q', f: 'f', tab: 'tab', backspace: 'backspace', h: 'h', escape: 'backspace' }[e.key.toLowerCase()];
     if (k) { e.preventDefault(); post('mg_pickkey', { k }); }
   });
 
@@ -452,7 +497,8 @@
     else if (m.action === 'mg_hud') {
       if (d && d.mode === 'pick') {
         $m('#mgPickN').textContent = `${d.n || 0} removed`;
-        $m('#mgPickNow').innerHTML = d.model ? `${esc(NAMES[d.model] || 'Piece ' + d.model.slice(2, 10))}<small>${d.cursor ? 'Click to remove' : 'G remove'} · R every one like it</small>` : 'Look at something of the house\'s<small>the red dot shows what G takes</small>';
+        const more = d.of > 1 ? ` · ${d.alt}/${d.of}, Q${d.cursor ? ' or the wheel' : ''} for the next` : '';
+        $m('#mgPickNow').innerHTML = d.model ? `${esc(NAMES[d.model] || 'Piece ' + d.model.slice(2, 10))}<small>${d.cursor ? 'Click to remove' : 'G remove'}${more} · F everything small here</small>` : 'Look at something of the house\'s<small>the red dot shows what G takes</small>';
         return;
       }
       M.hud = d; decorHud();

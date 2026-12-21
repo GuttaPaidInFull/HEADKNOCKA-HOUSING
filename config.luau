@@ -6,6 +6,7 @@ Config = {
 	RentDays = 7, -- one rent payment covers this many days
 	RentGrace = 3, -- days a rent may be overdue before the tenant loses the place
 	MaxKeys = 6, -- keys an owner may hand out per property
+	MaxCarKeys = 4, -- keys an owner may hand out per car (garage panel)
 	MaxOwned = 3, -- properties one character may own or rent at once
 	GarageSlots = 4, -- vehicles one property garage holds
 	RecallFee = 250, -- bringing a car that is out back to its garage from the phone
@@ -30,6 +31,17 @@ Config = {
 	ResidentFastRange = 60,
 	ResidentFastMs = 250,
 	ResidentInsideRange = 30, -- metres: this close to an owned place, every frame
+	-- The game's own parked cars and traffic go from owned places too (car.clear_street, each second while
+	-- a player is within 150 m): inside its footprint (or ResidentRadius) plus CarClearExtra metres, and
+	-- GarageClearRadius around where its garage's cars come out. Players' cars and cars a script or the
+	-- server made (XEL vehicles) always stay. false turns it off.
+	ClearCars = true,
+	CarClearExtra = 1, -- metres past the footprint's walls for cars (the drive, the kerb right by it)
+	GarageClearRadius = 4, -- metres around where the garage's cars come out
+	-- A footprint is cleared as small circles, CoverRadius metres each, every CoverStep metres inside it:
+	-- the street and pavement around the house stay as they are.
+	CoverRadius = 3,
+	CoverStep = 4,
 
 	-- Manage property (manage.luau): furniture, maids, the interior cleaner.
 	FurnitureMax = 60, -- pieces placed in one house
@@ -43,7 +55,10 @@ Config = {
 	MaidOnce = 350, MaidDaily = 250, MaidLiveIn = 1400, -- a one-time clean; a daily visit; a week of live-in
 	MaidSecondsPerStop = 25, -- how long she cleans each spot
 	MaidArriveSeconds = 20, -- a one-time maid comes this long after you call her
-	MaidModel = "", -- a ped model key (16 hex digits); empty: a woman in casual clothes
+	MaidModel = "", -- a ped model key (16 hex digits); empty: a housekeeper in uniform (s_f_x_aa_mansionstaffhousekeeper_00)
+	MaidWalkUpSeconds = 15, -- she walks from the driveway to the door first
+	MaidStops = 6, -- spots she cleans: placed furniture first, then the house's own furniture
+	MaidScenarios = { "BAE80858" }, -- what she does at each spot, in turn (the game's scenarios by hash: BAE80858 wipes down; D12777CE / 359B2A4B sweep, 2BAB131E mops, listed for men only)
 	CleanerMaxHides = 900, -- the game's own pieces one house may clear (a game keeps 1024 script hides in all)
 
 	-- The server's clock is UTC. Dates on the phone are shown in Eastern time.

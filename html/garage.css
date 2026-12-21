@@ -1,0 +1,57 @@
+/* HEADKNOCKA-HOUSING (c) 2026 HEADKNOCKA Scripts (Gutta). Licensed under the HEADKNOCKA Scripts License: see LICENSE. Not to be shared or re-released. */
+/* HEADKNOCKA-HOUSING: garage panel */
+#gar{position:fixed;left:50%;top:50%;width:1180px;height:720px;transform:translate(-50%,-50%) scale(var(--s));background:rgba(11,12,16,.94);border:1px solid rgba(255,255,255,.09);border-radius:20px;padding:26px;display:flex;flex-direction:column;gap:16px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+#gar .ghead{display:flex;align-items:center;gap:18px}
+#gar .ghead .titles{display:flex;flex-direction:column;gap:2px;margin-right:auto}
+#gar .ghead .big{font-size:44px;line-height:.95}
+#gar .slots{display:flex;align-items:center;gap:10px;padding:0 16px;height:46px;border-radius:14px;background:rgba(255,255,255,.05)}
+#gar .slots .dots{display:flex;gap:5px}
+#gar .slots i{width:22px;height:8px;border-radius:4px;background:rgba(255,255,255,.12)}
+#gar .slots i.on{background:linear-gradient(90deg,var(--cy),var(--pk))}
+#gar .slots b{font-size:15px}
+#gar .btn{display:inline-flex;align-items:center;gap:8px}
+#gar .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#gar .gwarn{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:rgba(255,181,71,.12);color:var(--warn);font-weight:700;font-size:14px}
+#gar .gbody{flex:1;min-height:0;display:flex;gap:20px}
+#gar .gcol{display:flex;flex-direction:column;gap:12px;min-height:0}
+#gar .gpark{height:74px;border-radius:16px;display:flex;align-items:center;gap:14px;padding:0 20px;text-align:left}
+#gar .gpark .ic{width:30px;height:30px}
+#gar .gpark b{display:block;font-size:19px}
+#gar .gpark small{font-size:13px;font-weight:700;opacity:.75}
+#gar .gpark:disabled .ic{opacity:.5}
+#gar .gcars{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;padding-right:4px}
+#gar .gcar{border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);padding:14px;display:flex;flex-direction:column;gap:10px}
+#gar .gcar .art{height:92px;border-radius:12px;background:radial-gradient(circle at 50% 70%,rgba(54,214,255,.2),rgba(255,255,255,.02) 70%);display:grid;place-items:center;color:rgba(255,255,255,.7)}
+#gar .gcar .art .ic{width:46px;height:46px}
+#gar .gcar .meta b{font-size:17px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gar .gcar .row{display:flex;align-items:center;gap:10px;margin-top:4px}
+#gar .gcar .big-btn{height:42px;border-radius:12px;font-size:14px}
+#gar .plate{display:inline-block;padding:2px 8px;border-radius:6px;background:#f3f0e4;color:#14161c;font-family:ui-monospace,Consolas,monospace;font-weight:800;font-size:12px;letter-spacing:.08em}
+#gar .gempty{grid-column:1/-1;height:220px;border-radius:16px;border:1px dashed rgba(255,255,255,.14);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--soft);text-align:center}
+#gar .gempty .ic{width:40px;height:40px;opacity:.6}
+#gar .gempty b{color:#fff;font-size:16px}
+#gar .gempty span{font-size:13px}
+#gar .glist{display:flex;flex-direction:column;gap:8px;overflow:auto;max-height:190px;padding-right:4px}
+#gar .gli{min-height:56px;border-radius:13px;padding:8px 12px;display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+#gar .gli .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+#gar .gli b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gar .gli .sub{display:flex;align-items:center;gap:6px;font-size:12px}
+#gar .gi{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:rgba(167,123,255,.14);color:var(--pu);flex:none}
+#gar .gi.warn{background:rgba(255,61,154,.14);color:var(--pk)}
+#gar .gfoot{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);font-weight:600;border-top:1px solid rgba(255,255,255,.07);padding-top:12px}
+#gar .empty{padding:4px 2px}
+#gar *{scrollbar-width:thin;scrollbar-color:rgba(167,123,255,.55) transparent}
+#gar ::-webkit-scrollbar{width:6px;height:0}
+#gar ::-webkit-scrollbar-thumb{background:linear-gradient(var(--cy),var(--pu) 50%,var(--pk));border-radius:3px}
+#gar .gbtns{display:flex;gap:8px}
+#gar .gbtns .big-btn{flex:1}
+#gar .keyb{height:42px;border-radius:12px;padding:0 12px;display:inline-flex;align-items:center;gap:6px}
+#gar .keyb.on{border-color:rgba(54,214,255,.6);color:var(--cy)}
+#gar .ksheet{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.07)}
+#gar .ksheet .sub{font-size:12px}
+#gar .krow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:600}
+#gar .krow span{display:flex;align-items:center;gap:6px}
+#gar .krow .ic{width:15px;height:15px;color:var(--cy)}
+#gar .gi.key{background:rgba(54,214,255,.14);color:var(--cy)}
+#gar .gli .big-btn.sm{height:34px;padding:0 14px;border-radius:10px;font-size:13px}
+#gar .gcars{align-items:start}

@@ -1,0 +1,42 @@
+HEADKNOCKA Scripts License 1.0
+Copyright (c) 2026 Shamauri Augustin ("Gutta"), GuttaBxby LLC, doing business as HEADKNOCKA Scripts.
+All rights reserved, except as granted below.
+
+This license covers HEADKNOCKA-HOUSING (the "Software"): every file in this repository and in its
+releases, except the third-party files listed in NOTICE.md, which keep their own licenses.
+
+1. What you may do
+   a. Download the Software and run it on game servers you own or run, including servers that
+      charge for access or perks.
+   b. Change config.luau, and make other changes that your own server needs to run the Software.
+      Such changes stay private to your server.
+
+2. What you may not do
+   a. Share, upload, re-upload, mirror, sell, resell, rent, trade, bundle or "leak" the Software, or
+      any part of it, changed or unchanged, anywhere: websites, Discord, Tebex or other stores,
+      script packs, forks you make public, or any other place.
+   b. Publish or hand out a changed version, an edit, a port, a conversion to another framework or
+      game, or code taken from the Software, under your name or anyone else's.
+   c. Remove or change the copyright lines, credits or this license in any file, or claim that you
+      or anyone else made the Software.
+   d. Use the Software, or any part of it, to train or build another script that does the same
+      job and is shared or sold.
+
+3. Credit
+   Where your server credits the scripts it uses (a credits page, a Discord channel, a loading
+   screen, a website), name "HEADKNOCKA-HOUSING by HEADKNOCKA Scripts (Gutta)". Keep every
+   copyright line and credit in the files as it is.
+
+4. Anything else
+   Anything not allowed above, such as sharing an edit or using code in another release, needs
+   written permission from HEADKNOCKA Scripts first. Ask through the HEADKNOCKA Discord or GitHub.
+
+5. Ending
+   If you break this license, your right to use the Software ends at once, without notice, and you
+   must remove it from every server and copy you hold.
+
+6. No warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+   BUT NOT LIMITED TO MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+   EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.

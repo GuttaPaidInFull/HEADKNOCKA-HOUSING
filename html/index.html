@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Housing creator</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="manage.css">
+</head>
+<body>
+<section id="panel" class="hidden" aria-label="Housing creator">
+  <header class="top">
+    <img src="logo.webp" alt="" class="logo">
+    <div class="titles"><span class="chrome big">HOUSING CREATOR</span><span class="sub">Staff only · /housingcreator · every step saves as you go</span></div>
+    <button id="walkBtn" class="btn">Walk mode</button>
+    <button id="closeBtn" class="btn sq" aria-label="Close">✕</button>
+  </header>
+  <div class="body">
+    <aside class="list">
+      <span class="lbl" id="listLbl">PROPERTIES</span>
+      <input id="search" class="field" placeholder="Search…" autocomplete="off">
+      <div id="props" class="props"></div>
+      <button id="newBtn" class="grad big-btn">+ New property</button>
+    </aside>
+    <main class="wiz" id="wiz"></main>
+  </div>
+</section>
+
+<section id="walk" class="hidden" aria-label="Walk mode">
+  <div class="walk-top"><span id="walkName" class="walk-name"></span><span id="walkStep" class="walk-step"></span></div>
+  <span id="walkWhat" class="walk-what"></span>
+  <div class="walk-keys"><span class="key cy">G</span><span id="walkG">Set here</span><span class="key">H</span><span>Open panel</span></div>
+  <span id="walkTip" class="walk-tip"></span>
+</section>
+
+<section id="fc" class="hidden" aria-label="Footprint freecam">
+  <svg id="fcLines" width="100%" height="100%"><polygon id="fcPoly"/><polyline id="fcOpen"/></svg>
+  <span class="fc-cross"></span>
+  <div class="fc-card">
+    <div class="walk-top"><span id="fcName" class="walk-name"></span><span id="fcCount" class="walk-step"></span></div>
+    <span class="walk-what">Click each outside corner, in order around the house</span>
+    <div class="fc-keys">
+      <span><span class="key cy">Click</span>Corner where you point</span>
+      <span><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span>Fly · <span class="key">Q</span><span class="key">E</span>down / up · <span class="key">Shift</span>faster</span>
+      <span><span class="key">Right-drag</span>Look around</span>
+      <span><span class="key">⌫</span>Last corner back · <span class="key">PgUp</span><span class="key">PgDn</span>Ceiling</span>
+      <span><span class="key">Home</span><span class="key">End</span>Floor ±0.5 m · <span class="key">Shift</span> one storey (3 m)</span>
+    </div>
+    <span id="fcFloor" class="walk-tip"></span>
+    <span id="fcArea" class="walk-tip"></span>
+    <div class="row"><button class="btn" data-fc="leave">Leave (Esc)</button><button class="grad big-btn" style="padding:0 20px" data-fc="save">Save (Enter)</button></div>
+  </div>
+</section>
+
+<div id="modal" class="hidden"><div class="box"><b id="modalTitle"></b><p id="modalText"></p><div class="row"><button id="modalNo" class="btn">Cancel</button><button id="modalYes" class="btn danger">Yes</button></div></div></div>
+<script src="app.js"></script>
+<script src="manage.js"></script>
+</body>
+</html>

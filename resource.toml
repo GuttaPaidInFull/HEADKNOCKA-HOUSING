@@ -1,5 +1,5 @@
 description = "HEADKNOCKA-HOUSING: the game's own houses and buildings as properties (real doors, keys, storage, garage, rent) + Properties and Garage phone apps + /housingcreator staff panel + Manage property (furniture, Decorate, lamps, maids, Clean up room). XEL 1.0"
-version = "1.8.1"
+version = "1.8.2"
 server_scripts = ["xel.luau", "config.luau", "furniture.luau", "server.luau", "manage.luau"]
 client_scripts = ["config.luau", "client.luau", "creator.luau", "manage_client.luau"]
 ui_page = "html/index.html"

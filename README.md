@@ -23,7 +23,8 @@ no teleports: people walk into the real place, through its real doors.
   house you own, rent or hold a key to is listed; set the exact spot with "Wake up here".
 - Third eye (hold Left Alt) on doors, storage, garage and lamps.
 - Phone apps: Properties (your places, for sale, for rent, waypoint, lock all, keys, sell) and
-  Garage (where every car is, bring one back).
+  Garage (where every car is, bring one back), on the free
+  [HEADKNOCKA Phone Lite](https://github.com/GuttaPaidInFull/HEADKNOCKA-PHONE-LITE) (or HEADKNOCKA-PHONES).
 
 **Manage property** (Alt at your door, or `/decorate` inside)
 - A furniture shop with 735 pieces in 9 rooms, with a close-up preview of every piece.

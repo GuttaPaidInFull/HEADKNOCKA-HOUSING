@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.2 (2026-12-22)
+- Properties and Garage also show on the free [HEADKNOCKA Phone Lite](https://github.com/GuttaPaidInFull/HEADKNOCKA-PHONE-LITE): housing uses whichever phone runs.
+
 ## 1.8.1 (2026-12-21)
 - Garage screen in place of the plain list: spaces used, cars parked here, cars in your other garages
   (brought over for `DeliveryFee`), cars out on the road (parked back here for `RecallFee`), impounded cars.

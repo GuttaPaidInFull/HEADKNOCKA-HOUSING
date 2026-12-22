@@ -1,7 +1,24 @@
 -- HEADKNOCKA-HOUSING (c) 2026 HEADKNOCKA Scripts (Gutta). Licensed under the HEADKNOCKA Scripts License: see LICENSE. Not to be shared or re-released.
--- HEADKNOCKA-HOUSING (client): hands the player's places and cars to HEADKNOCKA-PHONES, whose own
+-- HEADKNOCKA-HOUSING (client): hands the player's places and cars to the phone (HEADKNOCKA-PHONES or Phone Lite), whose own
 -- phone screen shows the Properties and Garage apps, and sets map waypoints.
 -- (Until 1.1.1 this resource put its own tiles in the game's phone; HEADKNOCKA-PHONES 2.0 does now.)
+
+-- The phone: HEADKNOCKA-PHONES, or the free HEADKNOCKA Phone Lite (headknocka-phone-lite), whichever runs.
+local PHONE = "HEADKNOCKA-PHONES"
+do
+	local names = { "HEADKNOCKA-PHONES", "headknocka-phone-lite" }
+	local function find()
+		for _, name in names do
+			local _, why = call(name, "__hk_phone_probe")
+			if not (type(why) == "string" and why:find("is not running", 1, true)) then
+				PHONE = name
+				return
+			end
+		end
+	end
+	find()
+	set_interval(5000, find)
+end
 
 local S = { mine = {}, sale = {}, rent = {}, bank = "-" }
 local cars = nil
@@ -252,7 +269,7 @@ on("tick", function()
 end)
 
 local function toPhone(withCars)
-	pcall(call, "HEADKNOCKA-PHONES", "housing", S, withCars and (cars or false) or nil)
+	pcall(call, PHONE, "housing", S, withCars and (cars or false) or nil)
 end
 
 net.on("hk_housing:state", function(s)

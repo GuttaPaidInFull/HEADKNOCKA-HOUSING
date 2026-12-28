@@ -26,7 +26,7 @@ local function colourOf(name)
 	return nil
 end
 local CAN_PROP = type(prop) == "table" and type(prop.place) == "function"
-if not CAN_PROP then print("[HEADKNOCKA-HOUSING] this FasterMP has no prop.place: furniture can't be shown.") end
+if not CAN_PROP then print("[HEADKNOCKA-HOUSING] this build has no prop.place: furniture can't be shown.") end
 
 local function cfg(k, d)
 	local v = Config[k]

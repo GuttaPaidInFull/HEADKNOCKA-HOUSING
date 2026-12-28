@@ -141,7 +141,7 @@ local function clearResidents()
 	if type(peds) ~= "table" or type(peds.clear_area) ~= "function" then
 		if not told then
 			told = true
-			print("[HEADKNOCKA-HOUSING] this FasterMP can't take the game's residents away yet (peds.clear_area comes with the BUILD-XELBRIDGE build)")
+			print("[HEADKNOCKA-HOUSING] this build can't take the game's residents away yet (it has no peds.clear_area)")
 		end
 		return
 	end

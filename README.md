@@ -44,7 +44,7 @@ no teleports: people walk into the real place, through its real doors.
 - `/property` commands: add, door, storage, garage, list, select, info, price, evict, delete.
 
 ## Requirements
-- Server build 197 or newer, with an empty-world server (the game's own door locks off).
+- A FasterMP or SinkSink server, build 197 or newer, with an empty-world server (the game's own door locks off).
 - XEL 1.0 (`xel_core`, and `xel_clothing` for the wardrobe).
 - Optional: [HEADKNOCKA-TARGET](https://github.com/GuttaPaidInFull/HEADKNOCKA-TARGET) for the full third-eye menus (titles, icons, merged options). Without it, the built-in list is used, and housing switches between the two by itself when TARGET starts or stops.
 

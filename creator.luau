@@ -399,7 +399,7 @@ end)
 -- Doors around the player, for the doors step (a FasterMP with door.near; else doorprobe by hand).
 RegisterNUICallback("door_near", function(_, cb)
 	if type(door) ~= "table" or type(door.near) ~= "function" then
-		return cb({ ok = false, why = "This FasterMP can't list doors yet (it comes with the BUILD-XELBRIDGE build): use doorprobe 5 in F9." })
+		return cb({ ok = false, why = "This build can't list doors yet: use doorprobe 5 in F9." })
 	end
 	local ok, list, why = pcall(door.near, 6)
 	if not ok then return cb({ ok = false, why = tostring(list) }) end

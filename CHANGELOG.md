@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.5 (2026-12-28)
+- Doors lock, unlock and swing on SinkSink servers too. Before, housing only knew FasterMP's name for the
+  door functions, so on SinkSink every door stayed open.
+- Messages say "this build" instead of naming one platform.
+- 1.8.3 and 1.8.4 were never released to the public.
+
 ## 1.8.2 (2026-12-22)
 - Properties and Garage also show on the free [HEADKNOCKA Phone Lite](https://github.com/GuttaPaidInFull/HEADKNOCKA-PHONE-LITE): housing uses whichever phone runs.
 

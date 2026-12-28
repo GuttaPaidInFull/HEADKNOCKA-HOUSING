@@ -265,7 +265,7 @@
     const s = M.scan;
     if (!s) return '<span class="empty">Looking at what the game put in this house…</span>';
     if (!s.ok && !s.missing) return `<div class="card note" style="flex:1"><b>Couldn't read the room just now.</b><br>Stand inside the house and look again.<br><span class="mono-sm">${esc(s.why || '')}</span><br><button class="grad big-btn" style="height:40px;margin-top:10px;padding:0 18px" data-clean="rescan">Look again</button></div>`;
-    if (!s.ok) return `<div class="card note" style="flex:1"><b>Clean up room needs a newer FasterMP.</b><br>It hides the game's own furniture and clutter in this house for everyone, so you start from an empty room. This server or your game doesn't have the two engine calls it uses yet (world.parts and world.hide). Buying and placing furniture works without them.<br><span class="mono-sm">${esc(s.why || '')}</span></div>`;
+    if (!s.ok) return `<div class="card note" style="flex:1"><b>Clean up room needs a newer build.</b><br>It hides the game's own furniture and clutter in this house for everyone, so you start from an empty room. This server or your game doesn't have the two engine calls it uses yet (world.parts and world.hide). Buying and placing furniture works without them.<br><span class="mono-sm">${esc(s.why || '')}</span></div>`;
     const all = M.cleanAll;
     const list = arr(s.list).filter((g) => all || g.kind === 15).sort((a, b) => arr(b.at).length - arr(a.at).length);
     const n = list.filter((g) => M.scanSel[g.m]).reduce((a, g) => a + (g.n || arr(g.at).length), 0);

@@ -34,7 +34,9 @@ end
 -- Doors
 ---------------------------------------------------------------------------
 
-local canLock = type(SixM) == "table" and type(SixM.SetDoorLocked) == "function"
+-- The door functions are SINKSINK.* on SinkSink and SixM.* on FasterMP.
+local DoorApi = (type(SINKSINK) == "table" and SINKSINK) or (type(SixM) == "table" and SixM) or {}
+local canLock = type(DoorApi.SetDoorLocked) == "function"
 if not canLock then
 	print("[HEADKNOCKA-HOUSING] No door API (needs an empty-world server): doors won't lock.")
 end
@@ -45,7 +47,7 @@ local wantDoor = {} -- id -> the newest lock state asked for (a retry uses it, n
 local function setDoor(id, locked, tries)
 	if canLock and type(id) == "string" then
 		if tries == nil then wantDoor[id] = locked else locked = wantDoor[id] end
-		local ok, err = pcall(SixM.SetDoorLocked, id, locked)
+		local ok, err = pcall(DoorApi.SetDoorLocked, id, locked)
 		if not ok then
 			tries = tries or 0
 			if string.find(tostring(err), "another resource", 1, true) and tries < 5 then
@@ -70,18 +72,18 @@ end
 
 -- Locking from E swings the door shut first (held closed for a moment), then locks it,
 -- so a door left open doesn't lock standing open. A second press before it locks wins.
-local canSwing = type(SixM) == "table" and type(SixM.SetDoorOpen) == "function"
+local canSwing = type(DoorApi.SetDoorOpen) == "function"
 local swinging = {} -- door entry -> press number
 local CLOSE_MS = 1200
 local function closeThenLock(d)
 	if not canSwing then return setDoors(d, true) end
 	local n = (swinging[d] or 0) + 1
 	swinging[d] = n
-	for _, id in idsOf(d) do pcall(SixM.SetDoorOpen, id, 0) end
+	for _, id in idsOf(d) do pcall(DoorApi.SetDoorOpen, id, 0) end
 	set_timeout(CLOSE_MS, function()
 		if swinging[d] ~= n then return end
 		swinging[d] = nil
-		for _, id in idsOf(d) do pcall(SixM.SetDoorOpen, id, nil) end
+		for _, id in idsOf(d) do pcall(DoorApi.SetDoorOpen, id, nil) end
 		if d.locked ~= false then setDoors(d, true) end
 	end)
 end
@@ -89,7 +91,7 @@ end
 local function openDoors(d)
 	if swinging[d] then
 		swinging[d] = nil
-		for _, id in idsOf(d) do pcall(SixM.SetDoorOpen, id, nil) end
+		for _, id in idsOf(d) do pcall(DoorApi.SetDoorOpen, id, nil) end
 	end
 	setDoors(d, false)
 end
@@ -1087,7 +1089,7 @@ local function eyeSyncAll()
 		for _, have in eyeOf do for _, a in have do downAction(a.id) end end
 		eyeOf = {}
 		eyeMode = mode
-		print("[HEADKNOCKA-HOUSING] third eye: " .. (mode == "hkt" and "HEADKNOCKA-TARGET menus" or "FasterMP's own list"))
+		print("[HEADKNOCKA-HOUSING] third eye: " .. (mode == "hkt" and "HEADKNOCKA-TARGET menus" or "the built-in list"))
 	end
 	for id, have in eyeOf do
 		if not props[id] then
@@ -1232,7 +1234,7 @@ end
 -- Staff: /housingcreator (the panel in html/, client.luau talks to it)
 ---------------------------------------------------------------------------
 
-local canOpen = type(SixM) == "table" and type(SixM.SetDoorOpen) == "function"
+local canOpen = type(DoorApi.SetDoorOpen) == "function"
 local KINDS = { House = true, Apartment = true, Business = true, Garage = true }
 
 local function isStaff(pl)
@@ -1451,10 +1453,10 @@ net.on("hk_housing:cr", function(src, what, id, a)
 				if testing[d.id] then return end
 				testing[d.id] = true
 				setDoors(d, false)
-				for _, one in idsOf(d) do pcall(SixM.SetDoorOpen, one, 1) end
+				for _, one in idsOf(d) do pcall(DoorApi.SetDoorOpen, one, 1) end
 				staff:notify(d.label .. " swings open for 4 seconds.", "inform", 3000)
 				set_timeout(4000, function()
-					for _, one in idsOf(d) do pcall(SixM.SetDoorOpen, one, nil) end
+					for _, one in idsOf(d) do pcall(DoorApi.SetDoorOpen, one, nil) end
 					testing[d.id] = nil
 					local q = props[p.id]
 					if q then applyDoors(q) end
